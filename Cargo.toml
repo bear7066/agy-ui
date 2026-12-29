@@ -1,0 +1,20 @@
+[package]
+name = "agy-ui"
+version = "0.1.1"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/bear7066/agy-ui"
+description = "An independent terminal client for Antigravity CLI over ACP."
+publish = false
+
+[dependencies]
+crossterm = "0.25"
+serde_json = "1"
+unicode-width = "0.1"
+unicode-segmentation = "1"
+libc = "0.2"
+
+[profile.release]
+strip = true
+lto = "thin"

@@ -1,0 +1,11 @@
+/target/
+/agy-ui
+/.session-check
+/.session.*
+.DS_Store
+__pycache__/
+.ruff_cache/
+.env
+.env.*
+*.log
+/日夜預覽.html

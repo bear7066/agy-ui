@@ -1,0 +1,360 @@
+//! Logical rows only. Escape codes are produced exclusively by the renderer.
+use std::fmt::Write as _;
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tone {
+    Text,
+    Muted,
+    Dim,
+    Accent,
+    Teal,
+    Ok,
+    Warn,
+    Red,
+    Violet,
+    White,
+    Chevron,
+    Gold,
+}
+use Tone::*;
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Fill {
+    #[default]
+    None,
+    Question,
+    Editor,
+    Focus,
+}
+#[derive(Clone, Copy)]
+pub struct Theme {
+    pub dark: bool,
+}
+impl Theme {
+    pub fn fg(self, t: Tone) -> u32 {
+        let (a, b) = match t {
+            Text => (0x233431, 0xcad3f5),
+            Muted => (0x415653, 0xb5bfde),
+            Dim => (0x576b65, 0x97a3c6),
+            Accent => (0x1c538e, 0x91b9ff),
+            Teal => (0x006862, 0x8bd5ca),
+            Ok => (0x216338, 0xa6da95),
+            Warn => (0x83470c, 0xefd197),
+            Red => (0xa13047, 0xf38ba8),
+            Violet => (0x734288, 0xc6a0f6),
+            White => (0xffffff, 0xffffff),
+            Chevron => (0xefefef, 0xefefef),
+            Gold => (0xf7b65b, 0xf7b65b),
+        };
+        if self.dark {
+            b
+        } else {
+            a
+        }
+    }
+    pub fn bg(self, f: Fill) -> Option<u32> {
+        match f {
+            Fill::None => None,
+            Fill::Question => Some(0x464959),
+            Fill::Editor => Some(0x3d4051),
+            Fill::Focus => Some(if self.dark { 0x37445c } else { 0xc3d7d0 }),
+        }
+    }
+}
+pub fn safe(s: &str) -> String {
+    // No ESC, C1, cursor positioning, OSC, bidi overrides or embedded carriage returns.
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\n' => out.push(c),
+            '\t' => out.push_str("    "),
+            '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{2028}' | '\u{2029}' => {
+                out.push('�')
+            }
+            _ if c.is_control() => {
+                if c != '\r' {
+                    out.push('�')
+                }
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+pub fn width(s: &str) -> usize {
+    s.width()
+}
+pub fn clip(s: &str, max: usize) -> String {
+    if s.width() <= max {
+        return s.to_string();
+    }
+    if max == 0 {
+        return String::new();
+    }
+    let mut used = 1;
+    let mut result = String::new();
+    for g in s.graphemes(true) {
+        used += g.width();
+        if used > max {
+            break;
+        }
+        result.push_str(g)
+    }
+    result.push('…');
+    result
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub text: String,
+    pub tone: Tone,
+    pub bold: bool,
+}
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub spans: Vec<Span>,
+    pub fill: Fill,
+    pub len: usize,
+}
+impl Line {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn one(t: Tone, s: &str) -> Self {
+        let mut l = Self::new();
+        l.add(t, s);
+        l
+    }
+    pub fn filled(fill: Fill) -> Self {
+        Self {
+            fill,
+            ..Self::default()
+        }
+    }
+    pub fn add(&mut self, t: Tone, s: &str) {
+        self.put(t, false, s)
+    }
+    pub fn strong(&mut self, t: Tone, s: &str) {
+        self.put(t, true, s)
+    }
+    pub fn put(&mut self, t: Tone, b: bool, s: &str) {
+        if s.is_empty() {
+            return;
+        }
+        self.len += s.width();
+        if let Some(v) = self.spans.last_mut().filter(|v| v.tone == t && v.bold == b) {
+            v.text.push_str(s)
+        } else {
+            self.spans.push(Span {
+                text: s.to_string(),
+                tone: t,
+                bold: b,
+            })
+        }
+    }
+    pub fn append(&mut self, l: &Line) {
+        for v in &l.spans {
+            self.put(v.tone, v.bold, &v.text)
+        }
+    }
+    pub fn space(&mut self, n: usize) {
+        self.add(Text, &" ".repeat(n))
+    }
+    pub fn right(&mut self, l: &Line, w: usize) {
+        if self.len + l.len < w {
+            self.space(w - self.len - l.len);
+            self.append(l)
+        }
+    }
+    #[cfg(test)]
+    pub fn plain(&self) -> String {
+        self.spans.iter().map(|s| s.text.as_str()).collect()
+    }
+    pub fn ansi(&self, theme: Theme, cols: usize) -> String {
+        fn rgb(buf: &mut String, code: u8, c: u32) {
+            let _ = write!(
+                buf,
+                "\x1b[{code};2;{};{};{}m",
+                c >> 16,
+                (c >> 8) & 255,
+                c & 255
+            );
+        }
+        let mut s = String::from("\x1b[0m");
+        let fill = theme.bg(self.fill);
+        if let Some(bg) = fill {
+            rgb(&mut s, 48, bg)
+        }
+        let mut left = cols;
+        for span in &self.spans {
+            if left == 0 {
+                break;
+            }
+            let txt = if span.text.chars().any(|c| c.is_control()) {
+                safe(&span.text).replace('\n', " ")
+            } else {
+                span.text.clone()
+            };
+            let short = clip(&txt, left);
+            rgb(&mut s, 38, theme.fg(span.tone));
+            s.push_str(if span.bold { "\x1b[1m" } else { "\x1b[22m" });
+            s.push_str(&short);
+            left = left.saturating_sub(short.width());
+            if short.len() != txt.len() {
+                break;
+            }
+        }
+        if fill.is_some() {
+            s.push_str(&" ".repeat(left))
+        } else if left > 0 {
+            s.push_str("\x1b[K")
+        }
+        s.push_str("\x1b[0m");
+        s
+    }
+}
+pub fn wrap(l: &Line, w: usize) -> Vec<Line> {
+    let w = w.max(2);
+    if l.len <= w {
+        return vec![l.clone()];
+    }
+    let mut rows = vec![];
+    let mut row = Line::new();
+    for part in &l.spans {
+        for word in part.text.split_word_bounds() {
+            let size = word.width();
+            if size <= w && size + row.len > w && !word.trim().is_empty() {
+                rows.push(std::mem::take(&mut row));
+            }
+            for g in word.graphemes(true) {
+                if row.len + g.width() > w {
+                    rows.push(std::mem::take(&mut row))
+                }
+                row.put(part.tone, part.bold, g);
+            }
+        }
+    }
+    rows.push(row);
+    rows
+}
+pub fn card(text: &str, cols: usize) -> Vec<Line> {
+    let mut rows = vec![Line::filled(Fill::Question)];
+    for raw in safe(text).split('\n') {
+        for l in wrap(&Line::one(White, raw), cols.saturating_sub(3)) {
+            let mut row = Line::filled(Fill::Question);
+            if rows.len() == 1 {
+                row.strong(Chevron, "› ")
+            } else {
+                row.space(2)
+            }
+            row.append(&l);
+            rows.push(row);
+        }
+    }
+    rows.push(Line::filled(Fill::Question));
+    rows
+}
+
+fn inline(s: &str, base: Tone, bold: bool) -> Line {
+    let mut row = Line::new();
+    let mut rest = s;
+    while !rest.is_empty() {
+        if let Some(t) = rest.strip_prefix('[') {
+            if let Some((label, target)) = t.split_once("](") {
+                if let Some((url, after)) = target.split_once(')') {
+                    if !label.contains('[') {
+                        row.strong(Accent, label);
+                        if url != label {
+                            row.add(Dim, &format!(" ({url})"))
+                        }
+                        rest = after;
+                        continue;
+                    }
+                }
+            }
+        }
+        let mut handled = false;
+        for (marker, tone, weight) in [("**", base, true), ("__", base, true), ("`", Teal, false)] {
+            if let Some((v, after)) = rest.strip_prefix(marker).and_then(|x| x.split_once(marker)) {
+                if !v.is_empty() {
+                    if tone == Teal {
+                        for g in v.graphemes(true) {
+                            row.put(Teal, g.chars().any(char::is_numeric), g)
+                        }
+                    } else {
+                        row.put(tone, weight, v)
+                    }
+                    rest = after;
+                    handled = true;
+                    break;
+                }
+            }
+        }
+        if !handled {
+            let n = rest
+                .char_indices()
+                .skip(1)
+                .find(|(_, c)| matches!(c, '*' | '_' | '`' | '['))
+                .map_or(rest.len(), |(i, _)| i);
+            row.put(base, bold, &rest[..n]);
+            rest = &rest[n..];
+        }
+    }
+    row
+}
+pub fn markdown(text: &str, cols: usize, bullet: bool) -> Vec<Line> {
+    let mut result = vec![];
+    let mut fence = false;
+    let mut first = bullet;
+    for raw in safe(text).split('\n') {
+        let s = raw.trim_start();
+        if s.starts_with("```") || s.starts_with("~~~") {
+            fence = !fence;
+            if fence && !s[3..].trim().is_empty() {
+                result.push(Line::one(Dim, &format!("  {}", s[3..].trim())));
+            }
+            continue;
+        }
+        if raw.trim().is_empty() && !fence {
+            if !result.is_empty() && result.last().unwrap().len > 0 {
+                result.push(Line::new())
+            }
+            continue;
+        }
+        let mut row = if fence {
+            let t = match raw.chars().next() {
+                Some('+') => Ok,
+                Some('-') => Red,
+                _ => Teal,
+            };
+            Line::one(t, raw)
+        } else if s.starts_with('#') && s.trim_start_matches('#').starts_with(' ') {
+            inline(s.trim_start_matches('#').trim_start(), Accent, true)
+        } else if let Some(v) = s.strip_prefix("> ") {
+            let mut l = Line::one(Dim, "│ ");
+            l.append(&inline(v, Muted, false));
+            l
+        } else if let Some(v) = s.strip_prefix("- ").or_else(|| s.strip_prefix("* ")) {
+            let mut l = Line::new();
+            l.space(raw.len() - s.len());
+            l.add(Dim, "· ");
+            l.append(&inline(v, Text, false));
+            l
+        } else {
+            inline(raw, Text, false)
+        };
+        if row.len == 0 {
+            row.space(1)
+        }
+        for l in wrap(&row, cols.saturating_sub(3)) {
+            let mut line = Line::one(Dim, if first { "• " } else { "  " });
+            first = false;
+            line.append(&l);
+            result.push(line)
+        }
+    }
+    while result.last().is_some_and(|l| l.len == 0) {
+        result.pop();
+    }
+    result
+}
