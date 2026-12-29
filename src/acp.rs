@@ -39,7 +39,8 @@ pub fn failure(msg: &V) -> String {
         return "請先在終端機執行 agy 完成登入，再用 /retry 重試。".into();
     }
     if s.contains("bind: operation not permitted") {
-        return "目前的執行環境禁止 agy 建立本機連線。請在一般 Kitty 視窗開啟 agy-ui。".into();
+        return "目前的執行環境禁止 agy 建立本機連線。請在允許本機連線的終端機中開啟 agy-ui。"
+            .into();
     }
     s.chars().take(480).collect()
 }

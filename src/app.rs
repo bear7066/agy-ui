@@ -105,7 +105,6 @@ pub struct App {
     pub cwd: PathBuf,
     pub demo: bool,
     pub theme: String,
-    pub dark: bool,
     pub mouse: bool,
     pub editor: Editor,
     pub items: Vec<Entry>,
@@ -148,7 +147,7 @@ pub const LOCAL: &[(&str, &str)] = &[
     ("/effort", "調整思考程度"),
     ("/mode", "選擇權限模式"),
     ("/tools", "展開或收合工具結果"),
-    ("/theme", "跟隨 Kitty、日間或夜間"),
+    ("/theme", "使用終端機色盤、日間或夜間"),
     ("/mouse", "切換滑鼠捲動與文字選取"),
     ("/retry", "重新連線"),
     ("/help", "快捷鍵與指令"),
@@ -161,7 +160,6 @@ impl App {
             cwd,
             demo,
             theme,
-            dark: false,
             mouse: true,
             editor: Editor::default(),
             items: vec![],
@@ -851,16 +849,20 @@ impl App {
             "/theme" => {
                 let mut menu = Menu::new(
                     "文字配色",
-                    [("auto", "跟隨 Kitty"), ("day", "日間"), ("night", "夜間")]
-                        .into_iter()
-                        .map(|(v, name)| {
-                            OptionRow::new(
-                                name,
-                                if v == self.theme { "使用中" } else { "" },
-                                Action::Config("appearance".into(), v.into()),
-                            )
-                        })
-                        .collect(),
+                    [
+                        ("auto", "使用終端機色盤"),
+                        ("day", "日間"),
+                        ("night", "夜間"),
+                    ]
+                    .into_iter()
+                    .map(|(v, name)| {
+                        OptionRow::new(
+                            name,
+                            if v == self.theme { "使用中" } else { "" },
+                            Action::Config("appearance".into(), v.into()),
+                        )
+                    })
+                    .collect(),
                 );
                 menu.sel = match self.theme.as_str() {
                     "day" => 1,
@@ -973,13 +975,16 @@ impl App {
             json!({"id":"thought_level","currentValue":"high","options":[{"value":"high","name":"High"},{"value":"low","name":"Low"}]}),
             json!({"id":"mode","currentValue":"default","options":[{"value":"default","name":"Default"}]}),
         ];
-        self.push(Kind::User, "這次的修改會影響到哪些畫面？");
+        self.push(Kind::User, "這次改了哪些檔案？");
         self.update(&json!({"sessionUpdate":"tool_call","toolCallId":"a","status":"completed","title":"git diff --stat","content":[{"type":"content","content":{"text":"src/view.rs    +24  −8\nsrc/text.rs    +12  −3"}}]}),false);
-        self.push(Kind::Agent,"改動集中在 **對話紀錄** 和 **輸入區**。`src/view.rs` 負責版面，`src/text.rs` 處理中文換行。");
-        self.push(Kind::User, "那我往上捲，舊訊息還會有框嗎？");
         self.push(
             Kind::Agent,
-            "會。每則提問都保留深灰底和上下留白。你可以用滑鼠捲動，按 **Ctrl G** 回到最新訊息。",
+            "改了 `src/view.rs` 和 `src/text.rs`。按 **Ctrl T** 可以查看各檔案的增刪行數。",
+        );
+        self.push(Kind::User, "明天要怎麼接著這段對話做？");
+        self.push(
+            Kind::Agent,
+            "回到這個專案執行 `agy-ui --resume`，或在對話中按 **Ctrl R** 選擇紀錄。",
         );
     }
 }

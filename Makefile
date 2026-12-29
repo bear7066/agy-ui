@@ -1,4 +1,4 @@
-.PHONY: build test test-kitty preview
+.PHONY: build test preview
 
 build:
 	cargo build --release --locked
@@ -9,9 +9,7 @@ test: build
 	cargo clippy --locked --all-targets -- -D warnings
 	cargo test --locked
 	python3 -B tests/terminal.py ./agy-ui
-
-test-kitty: build
-	kitty +runpy 'import runpy; runpy.run_path("tests/kitty_screen.py", run_name="__main__")'
+	python3 -B tests/screen.py
 
 preview: build
 	python3 -B tests/preview.py

@@ -2,16 +2,27 @@
 
 [繁體中文](README.md) · English · [MIT](LICENSE)
 
-A small Rust terminal client for [Antigravity CLI](https://antigravity.google/docs/ide/extensions/acp/). It talks to your local `agy acp` process over stdio. It handles input, layout, and scrolling while Antigravity handles sessions, models, and tools.
+**agy-ui is a terminal interface for Antigravity CLI.** Open it in a project to discuss code, inspect a command’s output, and review edits in the same conversation. When you come back to the project, run `agy-ui --resume` to pick up where you left off.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/night.svg">
-  <img alt="An offline example conversation in agy-ui showing inline code, two user prompts and tool activity" src="docs/day.svg">
+  <img alt="An offline agy-ui conversation with a git diff summary and instructions for resuming the session" src="docs/day.svg">
 </picture>
+
+*Offline demo with sample messages. [Light preview](docs/day.svg) · [Dark preview](docs/night.svg)*
+
+## Working in a conversation
+
+- **Read long threads.** Shaded prompts separate your questions from replies. Inline code uses text color. Scroll up while a reply streams in, then press **Ctrl G** to jump back to the latest message.
+- **Inspect a tool call.** Press **Ctrl T** to expand command output and file changes, then press it again to collapse them.
+- **Edit a draft.** The input area accounts for wide characters and emoji. Pasted text stays editable until you press Enter.
+- **Resume a session.** Press **Ctrl R** to choose a conversation in the current project, or run `agy-ui --conversation=ID` if you know its ID.
+
+Written in Rust, agy-ui connects to the local [`agy acp` process](https://antigravity.google/docs/ide/extensions/acp/) over the [Agent Client Protocol](https://agentclientprotocol.com/protocol/v1/initialization). The interface is in Traditional Chinese. You can continue using the original `agy` command independently.
 
 ## Try it offline
 
-Developed on Apple Silicon macOS with Kitty. Building requires Rust 1.85 or later and Make. The demo uses synthetic messages and works without a Google account.
+Build with Rust 1.85 or later and Make. Tested on Apple Silicon macOS.
 
 ```sh
 git clone https://github.com/bear7066/agy-ui.git
@@ -20,41 +31,52 @@ make build
 ./agy-ui --demo
 ```
 
-Press Ctrl D to exit. The interface is in Traditional Chinese. A draft can span multiple lines. User prompts keep their shading when you scroll through past messages. The client supports basic Markdown, highlighted inline code, and color themes.
+The demo runs locally without starting agy or transmitting prompts. Press **Ctrl T** to inspect the sample `git diff` or enter `/permission` to try the approval dialog. Press **Ctrl D** to exit.
 
-## Connect to Antigravity
+## Connect a project
 
-Sign in with `agy` first. Run `./agy-ui --check` to check the ACP handshake. To install the client into `~/.local/bin` on macOS, run `./安裝.command`. You can also run the binary directly. Set `AGY_UI_BIN` to the path of a trusted `agy` executable to override discovery.
-
-Run the client from a trusted working directory.
+Sign in with Antigravity CLI by running `agy`. From the agy-ui checkout, verify the connection and point the client at a trusted project.
 
 ```sh
-agy-ui
-agy-ui --resume
-agy-ui --conversation=ID
+./agy-ui --check
+./agy-ui /path/to/project
 ```
 
-Use your actual conversation ID in place of `ID`. The forms `--conversation ID`, `--resume ID`, `-r ID` and `--resume-id ID` also work. Bare `--resume` opens the conversation picker. To test opening a session without submitting a prompt, run `agy-ui --check-session` in your terminal.
+On macOS, run `./安裝.command` to install the client into `~/.local/bin/agy-ui`. With that directory on your `PATH`, use these commands in a project.
+
+| Task | Command |
+| --- | --- |
+| Start a conversation | `agy-ui` |
+| Choose a conversation | `agy-ui --resume` |
+| Load a specific session | `agy-ui --conversation=ID` or `agy-ui -r ID` |
+| Choose a palette | `agy-ui --theme auto`, `day`, or `night` |
+| Enable terminal text selection | `agy-ui --no-mouse` |
+| Test opening an empty session | `agy-ui --check-session` |
+
+Replace `ID` with your conversation ID. The forms `--conversation ID`, `--resume ID`, and `--resume-id ID` also work. The default `auto` theme uses the terminal’s foreground and ANSI palette. Set `AGY_UI_BIN` to point to a trusted agy executable if needed.
+
+## Controls
 
 | Shortcut | Action |
 | --- | --- |
 | Enter / Ctrl J | Send / insert a newline |
-| Tab / F1 | Show commands / show help |
-| Ctrl R / Ctrl N | Resume / start a conversation |
-| Ctrl L | Reconnect and keep the draft |
-| PgUp / PgDn / Ctrl G | Scroll through messages / return to the latest |
-| Ctrl T | Expand or collapse tool output |
-| Esc | Dismiss a menu, cancel a permission request, or stop a turn |
-| Ctrl D | Exit when idle |
+| ↑ / ↓ | Move within a draft or recall an earlier input |
+| Mouse wheel, PgUp / PgDn | Scroll through messages |
+| Tab / F1 | Show commands / show shortcuts |
+| Ctrl N / Ctrl L | New session / reconnect and keep your draft |
+| `/model`, `/effort`, `/mode` | Choose from the options the agent provides |
+| `/theme`, `/mouse` | Switch text colors or mouse capture |
+| Esc | Close a menu, cancel a permission request, or stop a turn |
+| Ctrl D | Exit when idle, or cancel the current turn |
 
-Use `/model`, `/effort` and `/mode` for choices offered by the server. `/theme` selects text colors, and `/mouse` switches between terminal selection and scroll capture. Launch with `--theme day` or `--theme night` to override automatic text colors.
+## Permissions and data
 
-## Scope and privacy
+The client keeps its transcript in memory. Antigravity manages authentication, model requests, history, and logs. Permission requests open with cancellation selected. Actions already allowed by your Antigravity policy can still run automatically.
 
-The client keeps its transcript in memory. Antigravity manages authentication, history, and its own logs. Permission requests default to cancellation. Actions already allowed by your Antigravity policy can still run automatically. This release supports text conversations. Attachments and interactive forms are not yet implemented. Tool detail previews are limited to 32,000 characters per update.
+The client supports text conversations and basic Markdown. Tool detail previews are limited to 32,000 characters per update. Images, file attachments, and interactive forms are not yet supported.
 
 ## Development
 
-Run `make test` with Rust, Clippy, rustfmt, and Python 3 to run the unit tests and offline terminal tests. `make test-kitty` checks the rendered cells in Kitty. `make preview` regenerates the documentation images and a local day/night HTML preview using the demo's ANSI output.
+Run `make test` with Clippy, rustfmt, and Python 3 for the unit tests, offline ACP integration tests, and terminal rendering checks. `make preview` regenerates the light and dark previews from the executable’s ANSI output.
 
 Independent project distributed under the [MIT license](LICENSE).

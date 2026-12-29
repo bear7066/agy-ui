@@ -90,7 +90,7 @@ p{margin:18px 1%;font-size:14px;opacity:.77;line-height:1.7}code{font-family:Men
     + preview("day")
     + preview("night")
     + """
-<p>畫面取自 <code>agy-ui --demo</code> 的離線範例。實際背景會沿用 Kitty 的桌布。</p></main>
+<p>畫面取自 <code>agy-ui --demo</code> 的離線範例。日間與夜間預覽採用示範背景，實際背景由終端機決定。</p></main>
 <script>
 const b=Array.from(document.querySelectorAll('button'));
 function mode(i){document.body.classList.toggle('dark',!!i);b.forEach((e,j)=>e.setAttribute('aria-pressed',i===j))}

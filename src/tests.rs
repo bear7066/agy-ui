@@ -78,7 +78,7 @@ fn top_anchor_and_history() {
     a.push(Kind::Agent, "串流還在繼續");
     let after = view::make(&mut a, 82, 23);
     assert_eq!(after.rows[1].plain(), prompt);
-    assert_eq!(after.rows[1].plain(), "› 這次的修改會影響到哪些畫面？");
+    assert_eq!(after.rows[1].plain(), "› 這次改了哪些檔案？");
     assert!(after.rows[19..22].iter().all(|r| r.fill == Fill::Editor));
     assert_eq!(after.rows[20].spans[0].tone, Tone::Gold);
 }
@@ -87,8 +87,8 @@ fn ansi_safe_and_inline_numeric() {
     let rows = text::markdown("**結果** `api/v2` \x1b]52;c;test\u{7}", 80, true);
     assert!(rows[0].spans.iter().any(|v| v.text == "2" && v.bold));
     assert!(!rows[0].plain().contains('\x1b'));
-    for dark in [false, true] {
-        let s = rows[0].ansi(Theme { dark }, 80);
+    for theme in [Theme::Auto, Theme::Day, Theme::Night] {
+        let s = rows[0].ansi(theme, 80);
         assert!(!s.contains("\x1b[48;") && !s.contains("\x1b]"));
     }
 }
@@ -159,7 +159,7 @@ fn only_changed_rows_redraw() {
     bytes.clear();
     view::draw(&mut bytes, &view::make(&mut a, 82, 23), &mut prev).unwrap();
     let d = String::from_utf8(bytes).unwrap();
-    assert!(d.contains("怎麼改？") && !d.contains("那我往上捲"))
+    assert!(d.contains("怎麼改？") && !d.contains("明天要怎麼"))
 }
 
 #[test]

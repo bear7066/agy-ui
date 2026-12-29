@@ -27,12 +27,46 @@ pub enum Fill {
     Editor,
     Focus,
 }
-#[derive(Clone, Copy)]
-pub struct Theme {
-    pub dark: bool,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Theme {
+    Auto,
+    Day,
+    Night,
 }
 impl Theme {
-    pub fn fg(self, t: Tone) -> u32 {
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "day" => Self::Day,
+            "night" => Self::Night,
+            _ => Self::Auto,
+        }
+    }
+    // Keep transcript colors tied to the terminal palette. The two slate
+    // panels have fixed colors, so their text colors should also be fixed.
+    fn foreground(self, buf: &mut String, t: Tone, fill: Fill) {
+        if self == Self::Auto {
+            if fill == Fill::Focus {
+                buf.push_str("\x1b[39m");
+                return;
+            }
+            let code = match t {
+                Text | Muted | Dim => Some(39),
+                Accent => Some(34),
+                Teal => Some(36),
+                Ok => Some(32),
+                Warn => Some(33),
+                Red => Some(31),
+                Violet => Some(35),
+                White | Chevron | Gold => None,
+            };
+            if let Some(index) = code {
+                let _ = write!(buf, "\x1b[{index}m");
+                if t == Dim {
+                    buf.push_str("\x1b[2m")
+                }
+                return;
+            }
+        }
         let (a, b) = match t {
             Text => (0x233431, 0xcad3f5),
             Muted => (0x415653, 0xb5bfde),
@@ -47,20 +81,30 @@ impl Theme {
             Chevron => (0xefefef, 0xefefef),
             Gold => (0xf7b65b, 0xf7b65b),
         };
-        if self.dark {
-            b
-        } else {
-            a
-        }
+        rgb(buf, 38, if self == Self::Night { b } else { a });
     }
-    pub fn bg(self, f: Fill) -> Option<u32> {
+    fn bg(self, f: Fill) -> Option<u32> {
         match f {
             Fill::None => None,
             Fill::Question => Some(0x464959),
             Fill::Editor => Some(0x3d4051),
-            Fill::Focus => Some(if self.dark { 0x37445c } else { 0xc3d7d0 }),
+            Fill::Focus if self == Self::Auto => None,
+            Fill::Focus => Some(if self == Self::Night {
+                0x37445c
+            } else {
+                0xc3d7d0
+            }),
         }
     }
+}
+fn rgb(buf: &mut String, code: u8, c: u32) {
+    let _ = write!(
+        buf,
+        "\x1b[{code};2;{};{};{}m",
+        c >> 16,
+        (c >> 8) & 255,
+        c & 255
+    );
 }
 pub fn safe(s: &str) -> String {
     // No ESC, C1, cursor positioning, OSC, bidi overrides or embedded carriage returns.
@@ -171,19 +215,11 @@ impl Line {
         self.spans.iter().map(|s| s.text.as_str()).collect()
     }
     pub fn ansi(&self, theme: Theme, cols: usize) -> String {
-        fn rgb(buf: &mut String, code: u8, c: u32) {
-            let _ = write!(
-                buf,
-                "\x1b[{code};2;{};{};{}m",
-                c >> 16,
-                (c >> 8) & 255,
-                c & 255
-            );
-        }
         let mut s = String::from("\x1b[0m");
-        let fill = theme.bg(self.fill);
-        if let Some(bg) = fill {
+        if let Some(bg) = theme.bg(self.fill) {
             rgb(&mut s, 48, bg)
+        } else if self.fill == Fill::Focus {
+            s.push_str("\x1b[7m")
         }
         let mut left = cols;
         for span in &self.spans {
@@ -196,15 +232,18 @@ impl Line {
                 span.text.clone()
             };
             let short = clip(&txt, left);
-            rgb(&mut s, 38, theme.fg(span.tone));
-            s.push_str(if span.bold { "\x1b[1m" } else { "\x1b[22m" });
+            s.push_str("\x1b[22m");
+            theme.foreground(&mut s, span.tone, self.fill);
+            if span.bold {
+                s.push_str("\x1b[1m")
+            }
             s.push_str(&short);
             left = left.saturating_sub(short.width());
             if short.len() != txt.len() {
                 break;
             }
         }
-        if fill.is_some() {
+        if self.fill != Fill::None {
             s.push_str(&" ".repeat(left))
         } else if left > 0 {
             s.push_str("\x1b[K")

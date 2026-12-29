@@ -2,77 +2,14 @@ use crate::{
     app::{words, App, Entry, Kind, Menu},
     text::{card, clip, markdown, safe, wrap, Fill, Line, Theme, Tone::*},
 };
-use serde_json::Value;
+use std::env;
 use std::fmt::Write as _;
 use std::io::{self, Write};
-use std::{env, fs, path::PathBuf, time::SystemTime};
 pub struct Screen {
     pub rows: Vec<Line>,
     pub cursor: Option<(usize, usize)>,
     pub theme: Theme,
     pub w: usize,
-}
-pub fn is_dark(setting: &str) -> bool {
-    match setting {
-        "day" => return false,
-        "night" => return true,
-        _ => {}
-    }
-    if let Some(home) = env::var_os("HOME") {
-        let dir = PathBuf::from(home).join(".config/kitty/kitty-daylight/switcher");
-        let read = |p: &str| -> Option<Value> {
-            serde_json::from_slice(&fs::read(dir.join(p)).ok()?).ok()
-        };
-        let mut now: libc::tm = unsafe { std::mem::zeroed() };
-        let secs = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs() as libc::time_t;
-        // localtime_r fills the caller-owned tm from the epoch timestamp.
-        if !unsafe { libc::localtime_r(&secs, &mut now) }.is_null() {
-            let iso = format!(
-                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
-                now.tm_year + 1900,
-                now.tm_mon + 1,
-                now.tm_mday,
-                now.tm_hour,
-                now.tm_min,
-                now.tm_sec
-            );
-            if let Some(state) = read("active.json") {
-                if state["until"]
-                    .as_str()
-                    .is_some_and(|until| until > iso.as_str())
-                {
-                    return state["mode"] == "lake";
-                }
-            }
-            if let Some(s) = read("schedule.json") {
-                let clock = &iso[11..16];
-                let mut slots: Vec<_> = ["mist", "plain", "lake"]
-                    .iter()
-                    .filter_map(|k| s[*k].as_str().map(|t| (t, *k)))
-                    .collect();
-                slots.sort();
-                if slots.len() == 3 {
-                    return slots
-                        .iter()
-                        .rev()
-                        .find(|(t, _)| *t <= clock)
-                        .unwrap_or(&slots[2])
-                        .1
-                        == "lake";
-                }
-            }
-        }
-    }
-    !matches!(
-        env::var("COLORFGBG")
-            .unwrap_or_default()
-            .split(';')
-            .next_back(),
-        Some("7" | "15")
-    )
 }
 fn path(a: &App) -> String {
     if a.demo {
@@ -269,7 +206,7 @@ fn panel(m: &mut Menu, w: usize, h: usize) -> Vec<Line> {
     lines
 }
 pub fn make(a: &mut App, w: usize, h: usize) -> Screen {
-    let theme = Theme { dark: a.dark };
+    let theme = Theme::from_name(&a.theme);
     let mut rows = vec![Line::new(); h];
     if w < 20 || h < 8 {
         if h > 0 {

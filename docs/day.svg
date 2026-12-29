@@ -5,30 +5,30 @@
 <rect x="25" y="24" width="820" height="24" fill="rgb(70,73,89)"/>
 <rect x="25" y="48" width="820" height="24" fill="rgb(70,73,89)"/>
 <text x="25" y="66" fill="rgb(239,239,239)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>
-<text x="45" y="66" fill="rgb(255,255,255)" font-weight="400" textLength="800" lengthAdjust="spacingAndGlyphs">這次的修改會影響到哪些畫面？                                                    </text>
+<text x="45" y="66" fill="rgb(255,255,255)" font-weight="400" textLength="800" lengthAdjust="spacingAndGlyphs">這次改了哪些檔案？                                                              </text>
 <rect x="25" y="72" width="820" height="24" fill="rgb(70,73,89)"/>
 <text x="25" y="138" fill="rgb(33,99,56)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">✓ </text>
 <text x="45" y="138" fill="rgb(65,86,83)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs">git diff --stat</text>
 <text x="195" y="138" fill="rgb(87,107,101)" font-weight="400" textLength="120" lengthAdjust="spacingAndGlyphs">  ·  ^T 展開</text>
 <text x="25" y="186" fill="rgb(87,107,101)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">• </text>
-<text x="45" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">改動集中在 </text>
-<text x="155" y="186" fill="rgb(35,52,49)" font-weight="700" textLength="80" lengthAdjust="spacingAndGlyphs">對話紀錄</text>
-<text x="235" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="40" lengthAdjust="spacingAndGlyphs"> 和 </text>
-<text x="275" y="186" fill="rgb(35,52,49)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">輸入區</text>
-<text x="335" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">。</text>
-<text x="355" y="186" fill="rgb(0,104,98)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">src/view.rs</text>
-<text x="465" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs"> 負責版面，</text>
-<text x="575" y="186" fill="rgb(0,104,98)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">src/text.rs</text>
-<text x="685" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs"> 處理中文換行。</text>
+<text x="45" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">改了 </text>
+<text x="95" y="186" fill="rgb(0,104,98)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">src/view.rs</text>
+<text x="205" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="40" lengthAdjust="spacingAndGlyphs"> 和 </text>
+<text x="245" y="186" fill="rgb(0,104,98)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">src/text.rs</text>
+<text x="355" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">。按 </text>
+<text x="405" y="186" fill="rgb(35,52,49)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">Ctrl T</text>
+<text x="465" y="186" fill="rgb(35,52,49)" font-weight="400" textLength="270" lengthAdjust="spacingAndGlyphs"> 可以查看各檔案的增刪行數。</text>
 <rect x="25" y="216" width="820" height="24" fill="rgb(70,73,89)"/>
 <rect x="25" y="240" width="820" height="24" fill="rgb(70,73,89)"/>
 <text x="25" y="258" fill="rgb(239,239,239)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>
-<text x="45" y="258" fill="rgb(255,255,255)" font-weight="400" textLength="800" lengthAdjust="spacingAndGlyphs">那我往上捲，舊訊息還會有框嗎？                                                  </text>
+<text x="45" y="258" fill="rgb(255,255,255)" font-weight="400" textLength="800" lengthAdjust="spacingAndGlyphs">明天要怎麼接著這段對話做？                                                      </text>
 <rect x="25" y="264" width="820" height="24" fill="rgb(70,73,89)"/>
 <text x="25" y="330" fill="rgb(87,107,101)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">• </text>
-<text x="45" y="330" fill="rgb(35,52,49)" font-weight="400" textLength="570" lengthAdjust="spacingAndGlyphs">會。每則提問都保留深灰底和上下留白。你可以用滑鼠捲動，按 </text>
-<text x="615" y="330" fill="rgb(35,52,49)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">Ctrl G</text>
-<text x="675" y="330" fill="rgb(35,52,49)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs"> 回到最新訊息。</text>
+<text x="45" y="330" fill="rgb(35,52,49)" font-weight="400" textLength="170" lengthAdjust="spacingAndGlyphs">回到這個專案執行 </text>
+<text x="215" y="330" fill="rgb(0,104,98)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs">agy-ui --resume</text>
+<text x="365" y="330" fill="rgb(35,52,49)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs">，或在對話中按 </text>
+<text x="515" y="330" fill="rgb(35,52,49)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">Ctrl R</text>
+<text x="575" y="330" fill="rgb(35,52,49)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs"> 選擇紀錄。</text>
 <rect x="25" y="480" width="820" height="24" fill="rgb(61,64,81)"/>
 <rect x="25" y="504" width="820" height="24" fill="rgb(61,64,81)"/>
 <text x="25" y="522" fill="rgb(247,182,91)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>

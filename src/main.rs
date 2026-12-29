@@ -24,7 +24,7 @@ const HELP: &str = "agy-ui    Antigravity 終端介面
   --conversation ID  載入指定對話，也可寫成 --conversation=ID
   --resume-id ID     同 --conversation ID
   --resume, -r [ID]  指定對話或開啟舊對話選單
-  --theme MODE       auto、day 或 night，預設跟隨 Kitty
+  --theme MODE       auto、day 或 night，預設使用終端機色盤
   --no-mouse         關閉滑鼠捲動，方便選取文字
   --check            只檢查 agy acp 交握
   --check-session    另建立空白工作階段，不傳送提示詞
@@ -56,8 +56,6 @@ fn run(mut app: App) -> io::Result<()> {
     let mut w = cols as usize;
     let mut h = rows as usize;
     let mut tick = Instant::now();
-    let mut clock = tick;
-    app.dark = view::is_dark(&app.theme);
     while !app.exit {
         if app.disconnect {
             conn.take();
@@ -95,12 +93,6 @@ fn run(mut app: App) -> io::Result<()> {
             }
         }
         dirty |= app.tick();
-        if clock.elapsed() >= Duration::from_secs(1) {
-            clock = Instant::now();
-            let dark = view::is_dark(&app.theme);
-            dirty |= dark != app.dark;
-            app.dark = dark;
-        }
         if (app.busy.is_some() || app.waiting.is_some())
             && tick.elapsed() > Duration::from_millis(100)
         {
@@ -238,7 +230,6 @@ fn start() -> Result<(), String> {
     let mut app = App::new(cwd, demo, theme, initial);
     app.mouse = mouse;
     if snap {
-        app.dark = view::is_dark(&app.theme);
         let s = view::make(&mut app, 82, 23);
         for row in &s.rows {
             println!("{}", row.ansi(s.theme, s.w))

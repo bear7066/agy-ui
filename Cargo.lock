@@ -4,10 +4,9 @@ version = 4
 
 [[package]]
 name = "agy-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crossterm",
- "libc",
  "serde_json",
  "unicode-segmentation",
  "unicode-width",

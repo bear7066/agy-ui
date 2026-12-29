@@ -1,5 +1,4 @@
 use crate::app::{Action, App};
-use crate::view::is_dark;
 use crossterm::event::{Event, KeyCode as Key, KeyEventKind, KeyModifiers as Mod, MouseEventKind};
 
 impl App {
@@ -88,7 +87,6 @@ impl App {
                     }
                     self.menu = None;
                     self.perform(act);
-                    self.dark = is_dark(&self.theme);
                 }
                 _ => {}
             }
