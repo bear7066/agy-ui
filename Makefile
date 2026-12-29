@@ -10,6 +10,7 @@ test: build
 	cargo test --locked
 	python3 -B tests/terminal.py ./agy-ui
 	python3 -B tests/screen.py
+	python3 -B tests/tmux_copy.py
 
 preview: build
 	python3 -B tests/preview.py

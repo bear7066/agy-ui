@@ -72,6 +72,22 @@ make build
 | Esc | 關閉選單、取消目前的權限請求或停止回覆 |
 | Ctrl D | 閒置時離開，生成中則先取消該輪 |
 
+## 在 macOS 的 tmux 裡拖選複製
+
+想用滾輪捲動對話，又想直接拖選文字，可以在 Mac 上安裝[這組 tmux 按鍵設定](tmux-copy.command)。在 `agy-ui` 分割窗裡用滑鼠左鍵拖選，放開就會透過 `pbcopy` 寫入 Mac 剪貼簿，按 **⌘V** 即可貼上。
+
+需要 Python 3、正在本機執行的 tmux，以及已啟用 `set -g mouse on` 的 `~/.tmux.conf`。在專案目錄執行以下指令。
+
+```sh
+./tmux-copy.command --preview
+./tmux-copy.command
+./tmux-copy.command --status
+```
+
+工具會先備份 `~/.tmux.conf`，再寫入三條拖曳規則。它只會把這三條規則載入目前的 tmux 伺服器。設定會在下次啟動時繼續生效。可用 `./agy-ui --demo` 拖選一行文字，貼到文字編輯器確認。
+
+若已有自訂拖曳按鍵，可參考 `--preview` 的內容手動整合。執行 `./tmux-copy.command --undo` 可移除工具寫入的區塊，並還原三個預設按鍵。一般安裝 `agy-ui` 時不會修改 tmux。
+
 ## 權限與資料
 
 agy-ui 只在記憶體中保留目前的對話。登入、模型請求、歷史紀錄和日誌由 agy 管理。當 agy 要求確認時，介面會顯示工具內容，預設選中「取消這次請求」。原有權限規則已允許的操作仍可能自動執行。

@@ -72,6 +72,22 @@ Type `/` in an empty prompt to see commands above the input. Keep typing to filt
 | Esc | Close a menu, cancel a permission request, or stop a turn |
 | Ctrl D | Exit when idle, or cancel the current turn |
 
+## Drag to copy in tmux on macOS
+
+The optional [tmux helper](tmux-copy.command) keeps wheel scrolling in agy-ui and lets tmux handle left-button drags. Release the button to copy the selection to the Mac clipboard through `pbcopy`, then press **⌘V** to paste.
+
+Use Python 3 and a running local tmux server with `set -g mouse on` enabled in `~/.tmux.conf`. From the project directory, preview the bindings, install them, and check their status.
+
+```sh
+./tmux-copy.command --preview
+./tmux-copy.command
+./tmux-copy.command --status
+```
+
+The helper backs up `~/.tmux.conf`, adds three drag bindings, and loads only those bindings into the current server. They persist across restarts. To verify, run `./agy-ui --demo` in tmux, select a line, and paste it into a text editor.
+
+If you have custom drag bindings, use the preview to merge them manually. Run `./tmux-copy.command --undo` to remove the managed block and restore the three defaults. The regular agy-ui installer leaves tmux unchanged.
+
 ## Permissions and data
 
 The client keeps its transcript in memory. Antigravity manages authentication, model requests, history, and logs. Permission requests open with cancellation selected. Actions already allowed by your Antigravity policy can still run automatically.
