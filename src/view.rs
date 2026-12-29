@@ -165,11 +165,6 @@ fn panel(m: &mut Menu, w: usize, h: usize) -> Vec<Line> {
             body.extend(wrap(&Line::one(Text, v), w))
         }
     }
-    let start = m
-        .sel
-        .saturating_add(1)
-        .saturating_sub(cap)
-        .min(m.options.len().saturating_sub(cap));
     if let Some(curr) = m.options.get(m.sel) {
         if !curr.note.is_empty() {
             body.extend(wrap(&Line::one(Muted, &words(&curr.note)), w))
@@ -187,6 +182,12 @@ fn panel(m: &mut Menu, w: usize, h: usize) -> Vec<Line> {
             &format!("PgUp / PgDn   {} / {}", m.offset + 1, maxscroll + 1),
         ));
     }
+    lines.extend(option_rows(m, cap, 0));
+    lines
+}
+fn option_rows(m: &Menu, cap: usize, label_width: usize) -> Vec<Line> {
+    let start = (m.sel + 1).saturating_sub(cap);
+    let mut lines = Vec::with_capacity(cap);
     for (i, opt) in m.options.iter().enumerate().skip(start).take(cap) {
         let mut row = Line::new();
         if i == m.sel {
@@ -198,7 +199,7 @@ fn panel(m: &mut Menu, w: usize, h: usize) -> Vec<Line> {
             row.add(Muted, &words(&opt.title))
         }
         if !opt.note.is_empty() {
-            row.add(Dim, "   ");
+            row.space(label_width.saturating_sub(row.len) + 3);
             row.add(Dim, &words(&opt.note))
         }
         lines.push(row)
@@ -220,7 +221,7 @@ pub fn make(a: &mut App, w: usize, h: usize) -> Screen {
         };
     }
     let mut cursor = None;
-    let top;
+    let mut top;
     if let Some(m) = &mut a.menu {
         let popup = panel(m, w, h - 2);
         top = h.saturating_sub(popup.len() + 2);
@@ -256,6 +257,31 @@ pub fn make(a: &mut App, w: usize, h: usize) -> Screen {
             }
         }
         cursor = Some((2 + x, top + 2 + y - first));
+        if let Some(m) = a.command_menu() {
+            let cap = m.options.len().min(7).min(top.saturating_sub(1));
+            top -= cap + 1;
+            let mut title = Line::new();
+            title.strong(Teal, "指令");
+            title.add(Dim, &format!("  {}/{}", m.sel + 1, m.options.len()));
+            let hint = if w >= 58 {
+                "↑↓ 選擇   Tab 補全   Enter 確定   Esc 關閉"
+            } else {
+                "↑↓ 選擇  Tab 補全"
+            };
+            title.right(&Line::one(Dim, hint), w);
+            rows[top] = title;
+            let label_width = m
+                .options
+                .iter()
+                .map(|opt| crate::text::width(&opt.title) + 2)
+                .max()
+                .unwrap_or_default()
+                .min(w / 3);
+            for (i, row) in option_rows(&m, cap, label_width).into_iter().enumerate() {
+                rows[top + 1 + i] = row;
+            }
+            top = top.saturating_sub(1);
+        }
     }
     let mut status = Line::new();
     if a.busy.is_some() || a.waiting.is_some() {
@@ -267,8 +293,6 @@ pub fn make(a: &mut App, w: usize, h: usize) -> Screen {
         }
     } else if !a.tip.is_empty() {
         status.add(Teal, &words(&a.tip))
-    } else if a.editor.value.starts_with('/') {
-        status.add(Dim, "Tab  顯示符合的指令")
     }
     let n = if status.len > 0 || a.scroll.is_some() {
         top.saturating_sub(1)

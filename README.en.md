@@ -57,12 +57,15 @@ Replace `ID` with your conversation ID. The forms `--conversation ID`, `--resume
 
 ## Controls
 
+Type `/` in an empty prompt to see commands above the input. Keep typing to filter the list. For example, `/mo` matches `/model`, `/mode`, and `/mouse`. Use ↑ ↓ to select, Tab to complete, Enter to confirm, or Esc to dismiss.
+
 | Shortcut | Action |
 | --- | --- |
 | Enter / Ctrl J | Send / insert a newline |
 | ↑ / ↓ | Move within a draft or recall an earlier input |
 | Mouse wheel, PgUp / PgDn | Scroll through messages |
-| Tab / F1 | Show commands / show shortcuts |
+| `/` or Tab in an empty prompt | Show commands |
+| F1 | Show shortcuts |
 | Ctrl N / Ctrl L | New session / reconnect and keep your draft |
 | `/model`, `/effort`, `/mode` | Choose from the options the agent provides |
 | `/theme`, `/mouse` | Switch text colors or mouse capture |

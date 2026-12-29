@@ -5,7 +5,7 @@ use crate::{
 };
 use serde_json::{json, Value as V};
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -113,8 +113,10 @@ pub struct App {
     pub doc_h: usize,
     pub details: bool,
     pub menu: Option<Menu>,
+    // Inline suggestions keep the editor active, unlike a modal picker.
+    pub command_index: Option<usize>,
     pub permissions: VecDeque<V>,
-    pub commands: Vec<V>,
+    commands: Vec<(String, String)>,
     pub conf: Vec<V>,
     pub sid: Option<String>,
     pub version: String,
@@ -141,6 +143,7 @@ pub struct App {
     demo_clock: Instant,
 }
 pub const LOCAL: &[(&str, &str)] = &[
+    ("/help", "快捷鍵與指令"),
     ("/new", "開始新對話"),
     ("/resume", "接續這個目錄的對話"),
     ("/model", "選擇模型"),
@@ -150,10 +153,9 @@ pub const LOCAL: &[(&str, &str)] = &[
     ("/theme", "使用終端機色盤、日間或夜間"),
     ("/mouse", "切換滑鼠捲動與文字選取"),
     ("/retry", "重新連線"),
-    ("/help", "快捷鍵與指令"),
     ("/quit", "結束 agy-ui"),
 ];
-const HELP:&str="Enter    送出訊息\nCtrl J   換行，或用 Alt Enter\n↑ ↓      移動一行或叫回草稿\nCtrl A / E    行首、行尾\nCtrl U / K    刪到行首、行尾\nCtrl W   刪除前一個字詞\nTab      顯示或補完指令\nCtrl L   重新連線，保留草稿\nCtrl N   開啟新對話\nCtrl R   開啟舊對話\nCtrl T   切換工具細節\nPgUp / PgDn   捲動紀錄\nCtrl G   回到最新訊息\nEsc      關閉選單或停止回覆\nCtrl C   取消或清空草稿\nCtrl D   結束";
+const HELP:&str="Enter    送出訊息\nCtrl J   換行，或用 Alt Enter\n↑ ↓      移動一行或叫回草稿\nCtrl A / E    行首、行尾\nCtrl U / K    刪到行首、行尾\nCtrl W   刪除前一個字詞\n/        顯示指令，繼續輸入可篩選\n↑ ↓      選擇指令，Tab 補全，Enter 確定\nCtrl L   重新連線，保留草稿\nCtrl N   開啟新對話\nCtrl R   開啟舊對話\nCtrl T   切換工具細節\nPgUp / PgDn   捲動紀錄\nCtrl G   回到最新訊息\nEsc      關閉選單或停止回覆\nCtrl C   取消或清空草稿\nCtrl D   結束";
 impl App {
     pub fn new(cwd: PathBuf, demo: bool, theme: String, initial: Option<String>) -> Self {
         let mut a = Self {
@@ -168,6 +170,7 @@ impl App {
             doc_h: 0,
             details: false,
             menu: None,
+            command_index: None,
             permissions: VecDeque::new(),
             commands: vec![],
             conf: vec![],
@@ -560,7 +563,26 @@ impl App {
                     c["currentValue"] = u["currentModeId"].clone()
                 }
             }
-            "available_commands_update" => self.commands = array(u, "availableCommands").to_vec(),
+            "available_commands_update" => {
+                let mut seen: HashSet<_> = LOCAL
+                    .iter()
+                    .map(|(s, _)| s.trim_start_matches('/'))
+                    .collect();
+                self.commands = array(u, "availableCommands")
+                    .iter()
+                    .filter_map(|c| {
+                        let name = c["name"].as_str()?.trim_start_matches('/');
+                        if name.is_empty()
+                            || name.contains(char::is_whitespace)
+                            || safe(name) != name
+                            || !seen.insert(name)
+                        {
+                            return None;
+                        }
+                        Some((format!("/{name}"), strv(c, "description")))
+                    })
+                    .collect();
+            }
             "session_info_update" => {
                 if let Some(t) = u["title"].as_str() {
                     self.title = words(t)
@@ -791,29 +813,33 @@ impl App {
             }
         }
     }
-    pub fn command_menu(&mut self) {
-        let prefix = self.editor.value.trim();
+    pub fn command_menu(&self) -> Option<Menu> {
+        let index = self.command_index?;
+        let prefix = &self.editor.value;
+        if self.menu.is_some() || !prefix.starts_with('/') || prefix.contains(char::is_whitespace) {
+            return None;
+        }
         let mut rows = vec![];
         for &(s, note) in LOCAL {
             if s.starts_with(prefix) {
                 rows.push(OptionRow::new(s, note, Action::Local(s.into())))
             }
         }
-        for c in &self.commands {
-            let cmd = format!("/{}", strv(c, "name").trim_start_matches('/'));
-            if cmd.starts_with(prefix) && !LOCAL.iter().any(|(k, _)| *k == cmd) {
-                rows.push(OptionRow::new(
-                    cmd.clone(),
-                    strv(c, "description"),
-                    Action::Command(cmd),
-                ))
+        for (cmd, note) in &self.commands {
+            if cmd.starts_with(prefix) {
+                rows.push(OptionRow::new(cmd, note, Action::Command(cmd.clone())))
             }
         }
-        if !rows.is_empty() {
-            self.menu = Some(Menu::new("指令", rows))
-        } else {
-            self.tip = "找不到符合的指令".into()
+        if rows.is_empty() {
+            return None;
         }
+        // An exact /mode must win over the longer /model, even when typed quickly.
+        if let Some(i) = rows.iter().position(|row| row.title == *prefix) {
+            rows[..=i].rotate_right(1);
+        }
+        let mut menu = Menu::new("指令", rows);
+        menu.sel = index.min(menu.options.len() - 1);
+        Some(menu)
     }
     pub fn local(&mut self, s: &str) -> bool {
         match s {
@@ -901,7 +927,7 @@ impl App {
             return;
         }
         if text == "/" {
-            self.command_menu();
+            self.command_index = Some(0);
             return;
         }
         if text.starts_with('/') && self.local(&text) {

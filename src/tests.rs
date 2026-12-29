@@ -1,5 +1,6 @@
 use super::*;
 use app::{Action, Kind};
+use crossterm::event::{Event, KeyCode as Key, KeyEvent};
 use serde_json::json;
 use text::{Fill, Theme, Tone};
 fn fake() -> App {
@@ -16,6 +17,96 @@ fn client() -> App {
     assert_eq!(n["params"]["cwd"], "/test");
     a.receive(json!({"id":n["id"],"result":{"sessionId":"abc"}}));
     a
+}
+fn press(a: &mut App, key: Key) {
+    a.input(Event::Key(KeyEvent::from(key)), 82);
+}
+fn type_text(a: &mut App, s: &str) {
+    for c in s.chars() {
+        press(a, Key::Char(c));
+    }
+}
+#[test]
+fn slash_lists_commands_beside_the_live_editor() {
+    let mut a = fake();
+    press(&mut a, Key::Char('/'));
+    for (w, h) in [(20, 8), (32, 12), (82, 23)] {
+        let frame = view::make(&mut a, w, h);
+        let (x, y) = frame.cursor.unwrap();
+        assert_eq!((x, y), (3, h - 3));
+        assert_eq!(frame.rows[y].plain(), "› /");
+        assert!(frame.rows[..y]
+            .iter()
+            .any(|r| r.fill == Fill::Focus && r.plain().contains("/help")));
+    }
+    press(&mut a, Key::Up);
+    let menu = a.command_menu().unwrap();
+    assert_eq!(menu.options[menu.sel].title, "/quit");
+    press(&mut a, Key::Esc);
+    assert!(a.editor.value.is_empty() && a.command_menu().is_none() && !a.exit);
+    press(&mut a, Key::Tab);
+    assert!(a.command_menu().is_some());
+    type_text(&mut a, "mo");
+    press(&mut a, Key::Down);
+    press(&mut a, Key::Tab);
+    assert_eq!(a.editor.value, "/mode");
+    assert!(a.menu.is_none() && a.command_menu().is_none());
+    press(&mut a, Key::Backspace);
+    assert_eq!(a.command_menu().unwrap().options.len(), 2);
+    type_text(&mut a, "e");
+    press(&mut a, Key::Enter);
+    assert_eq!(a.menu.as_ref().unwrap().title, "權限模式");
+    press(&mut a, Key::Esc);
+    type_text(&mut a, "/model");
+    press(&mut a, Key::Enter);
+    assert_eq!(a.menu.as_ref().unwrap().title, "模型");
+    assert!(a.outbox.is_empty());
+}
+#[test]
+fn slash_dismissal_and_ordinary_text_keep_the_draft() {
+    let mut a = fake();
+    type_text(&mut a, "/th");
+    press(&mut a, Key::Esc);
+    assert!(a.command_menu().is_none());
+    assert_eq!(a.editor.value, "/th");
+    press(&mut a, Key::Backspace);
+    assert!(a.command_menu().is_some());
+    a.input(Event::Paste("mp/筆記".into()), 82);
+    assert!(a.command_menu().is_none());
+    assert_eq!(a.editor.value, "/tmp/筆記");
+    for text in [
+        "查一下 /model",
+        "/model x",
+        "/mo\n請說明",
+        "https://example.com",
+    ] {
+        a.editor.replace(String::new());
+        a.input(Event::Paste(text.into()), 82);
+        assert!(a.command_menu().is_none());
+        assert_eq!(a.editor.value, text);
+    }
+    assert!(a.outbox.is_empty());
+}
+#[test]
+fn slash_picks_up_agent_commands_without_sending_on_completion() {
+    let mut a = client();
+    type_text(&mut a, "/rev");
+    assert!(a.command_menu().is_none());
+    a.receive(
+        json!({"method":"session/update","params":{"sessionId":"abc","update":{
+            "sessionUpdate":"available_commands_update","availableCommands":[
+                {"name":"review","description":"Review files"},{"name":"/review"},
+                {"name":"model"},{"name":"rev\u{1b}[2J"}
+            ]
+        }}}),
+    );
+    assert_eq!(a.command_menu().unwrap().options.len(), 1);
+    press(&mut a, Key::Enter);
+    assert_eq!(a.editor.value, "/review ");
+    assert!(a.command_menu().is_none() && a.outbox.is_empty());
+    type_text(&mut a, "src/");
+    press(&mut a, Key::Enter);
+    assert_eq!(a.outbox[0]["params"]["prompt"][0]["text"], "/review src/");
 }
 #[test]
 fn cancel_never_grants_concurrent_requests() {

@@ -80,6 +80,21 @@ def test(mode, home):
     try:
         wait_for("Gemini Neon", 17)
         verify(rows, mode)
+        os.write(master, b"/")
+        wait_for("› /help")
+        assert plain(rows[15]).startswith("› /")
+        assert any("/model" in plain(row) for row in rows.values())
+        os.write(master, b"mo")
+        wait_for("› /mo", 15)
+        assert any("› /model" in plain(row) for row in rows.values())
+        assert not any("/help" in plain(row) for row in rows.values())
+        os.write(master, b"\x1b[B")
+        wait_for("› /mode ")
+        os.write(master, b"\r")
+        wait_for("✓ Default")
+        os.write(master, b"\x1b")
+        wait_for("試著輸入訊息", 15)
+        verify(rows, mode)
         os.write(master, "請保留提問框\r".encode())
         wait_for("可展開工具結果")
         os.write(master, b"\x1b[5~")
@@ -90,7 +105,7 @@ def test(mode, home):
         os.write(master, b"\x04")
         assert proc.wait(timeout=3) == 0
         print(
-            "PASS", mode, "ANSI frames, question cards, reply, composer, PgUp, Ctrl G"
+            "PASS", mode, "ANSI frames, slash menu, cards, reply, composer, PgUp, Ctrl G"
         )
     finally:
         if proc.poll() is None:

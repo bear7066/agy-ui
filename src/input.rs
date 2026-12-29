@@ -1,5 +1,7 @@
 use crate::app::{Action, App};
-use crossterm::event::{Event, KeyCode as Key, KeyEventKind, KeyModifiers as Mod, MouseEventKind};
+use crossterm::event::{
+    Event, KeyCode as Key, KeyEvent, KeyEventKind, KeyModifiers as Mod, MouseEventKind,
+};
 
 impl App {
     pub fn scroll_by(&mut self, up: bool, amount: usize) {
@@ -25,11 +27,50 @@ impl App {
             self.perform(Action::Decide(None))
         }
     }
+    fn command_key(&mut self, key: KeyEvent) -> bool {
+        if !matches!(
+            key.code,
+            Key::Up | Key::Down | Key::BackTab | Key::Esc | Key::Tab | Key::Enter
+        ) {
+            return false;
+        }
+        let Some(mut menu) = self.command_menu() else {
+            return false;
+        };
+        let n = menu.options.len();
+        match key.code {
+            Key::Up | Key::BackTab => self.command_index = Some((menu.sel + n - 1) % n),
+            Key::Down => self.command_index = Some((menu.sel + 1) % n),
+            Key::Esc => {
+                self.command_index = None;
+                if self.editor.value == "/" {
+                    self.editor.replace(String::new());
+                }
+            }
+            Key::Enter if key.kind != KeyEventKind::Press => {}
+            Key::Tab | Key::Enter => {
+                let choice = menu.options.swap_remove(menu.sel);
+                self.command_index = None;
+                if key.code == Key::Tab {
+                    self.editor.replace(choice.title);
+                } else if choice.title == self.editor.value {
+                    // A fully typed agent command is submitted just like any other prompt.
+                    self.submit();
+                } else {
+                    self.editor.replace(String::new());
+                    self.perform(choice.action);
+                }
+            }
+            _ => unreachable!(),
+        }
+        true
+    }
     pub fn input(&mut self, event: Event, cols: usize) {
         let key = match event {
             Event::Key(k) if k.kind != KeyEventKind::Release => k,
             Event::Paste(s) if self.menu.is_none() => {
                 self.editor.insert(&s);
+                self.command_index = Some(0);
                 self.tip.clear();
                 self.ask_exit = false;
                 return;
@@ -82,9 +123,6 @@ impl App {
                 Key::End => m.sel = n - 1,
                 Key::Enter if key.kind == KeyEventKind::Press => {
                     let act = m.options[m.sel].action.clone();
-                    if m.title == "指令" && !self.editor.value.is_empty() {
-                        self.editor.replace(String::new())
-                    }
                     self.menu = None;
                     self.perform(act);
                 }
@@ -119,6 +157,10 @@ impl App {
         }
         self.ask_exit = false;
         self.tip.clear();
+        if !ctrl && (!alt || key.code == Key::BackTab) && self.command_key(key) {
+            return;
+        }
+        self.command_index = Some(0);
         if ctrl {
             match ch {
                 'j' => self.editor.insert("\n"),
@@ -163,10 +205,15 @@ impl App {
             Key::Up | Key::Down => self
                 .editor
                 .vertical(key.code == Key::Up, cols.saturating_sub(3).max(2)),
-            Key::Tab if self.editor.value.is_empty() || self.editor.value.starts_with('/') => {
-                self.command_menu()
+            Key::Tab => {
+                if self.editor.value.is_empty() {
+                    self.editor.insert("/");
+                } else if !self.editor.value.starts_with('/') {
+                    self.editor.insert("    ");
+                } else if self.command_menu().is_none() {
+                    self.tip = "找不到符合的指令".into()
+                }
             }
-            Key::Tab => self.editor.insert("    "),
             Key::F(1) => {
                 self.local("/help");
             }
