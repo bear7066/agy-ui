@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 600" width="870" height="600">
+<title>agy-ui · offline demo</title>
+<rect width="870" height="600" rx="14" fill="#24273a"/>
+<g font-family="JetBrains Mono, Menlo, Consolas, monospace" font-size="16" xml:space="preserve">
+<rect x="25" y="24" width="820" height="24" fill="rgb(70,73,89)"/>
+<rect x="25" y="48" width="820" height="24" fill="rgb(70,73,89)"/>
+<text x="25" y="66" fill="rgb(239,239,239)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>
+<text x="45" y="66" fill="rgb(255,255,255)" font-weight="400" textLength="800" lengthAdjust="spacingAndGlyphs">這次改了哪些檔案？                                                              </text>
+<rect x="25" y="72" width="820" height="24" fill="rgb(70,73,89)"/>
+<text x="25" y="138" fill="rgb(166,218,149)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">✓ </text>
+<text x="45" y="138" fill="rgb(181,191,222)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs">git diff --stat</text>
+<text x="195" y="138" fill="rgb(151,163,198)" font-weight="400" textLength="120" lengthAdjust="spacingAndGlyphs">  ·  ^T 展開</text>
+<text x="25" y="186" fill="rgb(151,163,198)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">• </text>
+<text x="45" y="186" fill="rgb(202,211,245)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">改了 </text>
+<text x="95" y="186" fill="rgb(139,213,202)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">src/view.rs</text>
+<text x="205" y="186" fill="rgb(202,211,245)" font-weight="400" textLength="40" lengthAdjust="spacingAndGlyphs"> 和 </text>
+<text x="245" y="186" fill="rgb(139,213,202)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">src/text.rs</text>
+<text x="355" y="186" fill="rgb(202,211,245)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">。按 </text>
+<text x="405" y="186" fill="rgb(202,211,245)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">Ctrl T</text>
+<text x="465" y="186" fill="rgb(202,211,245)" font-weight="400" textLength="270" lengthAdjust="spacingAndGlyphs"> 可以查看各檔案的增刪行數。</text>
+<rect x="25" y="216" width="820" height="24" fill="rgb(70,73,89)"/>
+<rect x="25" y="240" width="820" height="24" fill="rgb(70,73,89)"/>
+<text x="25" y="258" fill="rgb(239,239,239)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>
+<text x="45" y="258" fill="rgb(255,255,255)" font-weight="400" textLength="800" lengthAdjust="spacingAndGlyphs">明天要怎麼接著這段對話做？                                                      </text>
+<rect x="25" y="264" width="820" height="24" fill="rgb(70,73,89)"/>
+<text x="25" y="330" fill="rgb(151,163,198)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">• </text>
+<text x="45" y="330" fill="rgb(202,211,245)" font-weight="400" textLength="170" lengthAdjust="spacingAndGlyphs">回到這個專案執行 </text>
+<text x="215" y="330" fill="rgb(139,213,202)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs">agy-ui --resume</text>
+<text x="365" y="330" fill="rgb(202,211,245)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs">，或在對話中按 </text>
+<text x="515" y="330" fill="rgb(202,211,245)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">Ctrl R</text>
+<text x="575" y="330" fill="rgb(202,211,245)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs"> 選擇紀錄。</text>
+<text x="25" y="426" fill="rgb(139,213,202)" font-weight="700" textLength="140" lengthAdjust="spacingAndGlyphs">目前目錄的對話</text>
+<text x="535" y="426" fill="rgb(151,163,198)" font-weight="400" textLength="310" lengthAdjust="spacingAndGlyphs">↑↓ 選擇   Enter 確定   Esc 返回</text>
+<text x="25" y="450" fill="rgb(139,213,202)" font-weight="400" textLength="80" lengthAdjust="spacingAndGlyphs">搜尋 › ▏</text>
+<text x="25" y="474" fill="rgb(202,211,245)" font-weight="400" textLength="390" lengthAdjust="spacingAndGlyphs">Ctrl P 收藏   Ctrl E 改名   Ctrl U 清除</text>
+<rect x="25" y="480" width="820" height="24" fill="rgb(55,68,92)"/>
+<text x="25" y="498" fill="rgb(139,213,202)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>
+<text x="45" y="498" fill="rgb(202,211,245)" font-weight="700" textLength="170" lengthAdjust="spacingAndGlyphs">★ agy-ui 功能開發</text>
+<text x="735" y="498" fill="rgb(151,163,198)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">使用中 今天</text>
+<text x="45" y="522" fill="rgb(181,191,222)" font-weight="400" textLength="230" lengthAdjust="spacingAndGlyphs">檢查 Git 變更與工具結果</text>
+<text x="805" y="522" fill="rgb(151,163,198)" font-weight="400" textLength="40" lengthAdjust="spacingAndGlyphs">昨天</text>
+<text x="45" y="546" fill="rgb(181,191,222)" font-weight="400" textLength="100" lengthAdjust="spacingAndGlyphs">開始新對話</text>
+<text x="25" y="570" fill="rgb(239,209,151)" font-weight="700" textLength="90" lengthAdjust="spacingAndGlyphs">預覽  ·  </text>
+<text x="115" y="570" fill="rgb(145,185,255)" font-weight="700" textLength="110" lengthAdjust="spacingAndGlyphs">Gemini Neon</text>
+<text x="225" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="255" y="570" fill="rgb(198,160,246)" font-weight="700" textLength="40" lengthAdjust="spacingAndGlyphs">High</text>
+<text x="295" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="325" y="570" fill="rgb(139,213,202)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">⎇ main</text>
+<text x="385" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="415" y="570" fill="rgb(181,191,222)" font-weight="700" textLength="110" lengthAdjust="spacingAndGlyphs">Context 32%</text>
+<text x="525" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="555" y="570" fill="rgb(139,213,202)" font-weight="700" textLength="70" lengthAdjust="spacingAndGlyphs">Default</text>
+<text x="625" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="655" y="570" fill="rgb(181,191,222)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">~/work/demo</text>
+<text x="785" y="570" fill="rgb(166,218,149)" font-weight="400" textLength="60" lengthAdjust="spacingAndGlyphs">● 就緒</text>
+</g></svg>

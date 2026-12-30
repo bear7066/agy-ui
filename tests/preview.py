@@ -9,9 +9,15 @@ from pathlib import Path
 base = Path(__file__).resolve().parents[1]
 
 
-def preview(mode):
+def preview(mode, scene=""):
     raw = subprocess.check_output(
-        [base / "agy-ui", "--snapshot", "--theme", mode], text=True
+        [
+            base / "agy-ui",
+            "--snapshot" + ("=" + scene if scene else ""),
+            "--theme",
+            mode,
+        ],
+        text=True,
     )
     rows = []
     background = "#24273a" if mode == "night" else "#dce3da"
@@ -45,7 +51,22 @@ def preview(mode):
                     2 if unicodedata.east_asian_width(c) in ("F", "W") else 1
                     for c in token
                 )
-                if token.strip():
+                # Some SVG renderers ignore textLength. Draw box cells at exact
+                # terminal column boundaries so all four corners still meet.
+                if token.startswith(("╭", "╰")) and token.endswith(("╮", "╯")):
+                    edge = y + 24 if token.startswith("╭") else y
+                    mid = y + 12
+                    left, right = x + 5, x + 10 * cols - 5
+                    runs.append(
+                        f'<path d="M {left} {edge} Q {left} {mid} {left + 10} {mid} '
+                        f'H {right - 10} Q {right} {mid} {right} {edge}" '
+                        f'fill="none" stroke="{fg}" stroke-width="1.5"/>'
+                    )
+                elif token == "│":
+                    runs.append(
+                        f'<path d="M {x+5} {y} v 24" stroke="{fg}" stroke-width="1.5"/>'
+                    )
+                elif token.strip():
                     runs.append(
                         f'<text x="{x}" y="{y+18}" fill="{fg}" font-weight="{weight}" '
                         f'textLength="{10*cols}" lengthAdjust="spacingAndGlyphs">{html.escape(token)}</text>'
@@ -60,7 +81,9 @@ def preview(mode):
         svg.extend(runs)
     svg.append("</g></svg>")
     (base / "docs").mkdir(exist_ok=True)
-    (base / "docs" / f"{mode}.svg").write_text("\n".join(svg) + "\n", encoding="utf-8")
+    (base / "docs" / f"{scene or mode}.svg").write_text(
+        "\n".join(svg) + "\n", encoding="utf-8"
+    )
     return '<section class="' + mode + '">' + "\n".join(rows) + "</section>"
 
 
@@ -99,3 +122,6 @@ b.forEach((e,i)=>e.onclick=()=>mode(i));mode(matchMedia('(prefers-color-scheme: 
 )
 assert "\x1b" not in doc
 (base / "日夜預覽.html").write_text(doc, encoding="utf-8")
+
+for scene in ["sessions", "code", "diff"]:
+    preview("night", scene)

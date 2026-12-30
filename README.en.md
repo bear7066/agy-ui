@@ -2,14 +2,14 @@
 
 [繁體中文](README.md) · English · [MIT](LICENSE)
 
-**agy-ui is a terminal interface for Antigravity CLI.** Open it in a project to discuss code, inspect a command’s output, and review edits in the same conversation. When you come back to the project, run `agy-ui --resume` to pick up where you left off.
+**agy-ui is a terminal interface for Antigravity CLI.** Open it in a project to discuss code, inspect a command’s output, and review edits in the same conversation. When you come back to the project, run `agy-ui --last` to pick up where you left off.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/night.svg">
   <img alt="An offline agy-ui conversation with a git diff summary and instructions for resuming the session" src="docs/day.svg">
 </picture>
 
-*Offline demo with sample messages. [Light preview](docs/day.svg) · [Dark preview](docs/night.svg)*
+*Offline demo with sample messages. [Light preview](docs/day.svg) · [Dark preview](docs/night.svg) · [Sessions](docs/sessions.svg) · [Code highlighting](docs/code.svg) · [Git diff](docs/diff.svg)*
 
 ## Working in a conversation
 
@@ -31,7 +31,7 @@ make build
 ./agy-ui --demo
 ```
 
-The demo runs locally without starting agy or transmitting prompts. Press **Ctrl T** to inspect the sample `git diff` or enter `/permission` to try the approval dialog. Press **Ctrl D** to exit.
+The demo runs locally without starting agy or transmitting prompts. Press **Ctrl R** and select the second sample conversation to try `/copy` and `/diff`. Press **Ctrl T** to inspect the sample `git diff` or enter `/permission` to try the approval dialog. Press **Ctrl D** to exit.
 
 ## Connect a project
 
@@ -47,6 +47,7 @@ On macOS, run `./安裝.command` to install the client into `~/.local/bin/agy-ui
 | Task | Command |
 | --- | --- |
 | Start a conversation | `agy-ui` |
+| Resume the last session in this directory | `agy-ui --last` |
 | Choose a conversation | `agy-ui --resume` |
 | Load a specific session | `agy-ui --conversation=ID` or `agy-ui -r ID` |
 | Choose a palette | `agy-ui --theme auto`, `day`, or `night` |
@@ -72,6 +73,30 @@ Type `/` in an empty prompt to see commands above the input. Keep typing to filt
 | Esc | Close a menu, cancel a permission request, or stop a turn |
 | Ctrl D | Exit when idle, or cancel the current turn |
 
+## Find, resume and copy
+
+Press **Ctrl R** to list sessions for the current directory. Type to filter loaded titles, local aliases and IDs. **Ctrl P** pins or unpins the selection. **Ctrl E** edits its local name. Clear the name and press Enter to restore the original. Load more pages for older conversations. `--last` remembers the last session loaded or used to send a message in each directory.
+
+| Task | Controls |
+| --- | --- |
+| Search the current conversation | `/find` or F2 opens the search box. Type a query and press Enter to jump. `/find test` goes straight to the latest matching message, including tool output. |
+| Navigate results | F3 goes forward, Shift F3 goes back, Esc clears highlighting and Ctrl G returns to the bottom. |
+| Copy | Ctrl Y copies the latest reply. Use `/copy` or F4 to choose a complete reply, a fenced code block, or tool output. |
+| Review Git changes | `/diff` or F5 shows stats and a colored patch for tracked changes. Tab switches between working tree and index. Scroll with ↑ ↓ or PgUp / PgDn. Previews are limited to 512 KiB. |
+| Export Markdown | `/export` writes a timestamped file in the working directory. `/export notes.md` chooses a new filename. Existing files are preserved. |
+
+## Images and queued messages
+
+Copy a screenshot, then press **Ctrl V** or enter `/paste` in agy-ui. Use `/image path to file` for a PNG, JPEG, GIF or WebP file. Attach up to four images of 8 MiB each. **Ctrl X** or `/detach` removes the last one. **Enter** sends the draft and attachments. The agent must advertise image support. Use your terminal’s regular paste command for text.
+
+Press Enter during a reply to queue the next message in that conversation. The queue advances after a successful turn. Use `/queue` or F6 to inspect or remove pending messages. Cancellation, errors and disconnection pause the queue. Resume explicitly in the original session. Up to 12 messages and 32 MiB of pending images are held in memory and discarded on exit.
+
+## Preferences and status
+
+Open `/settings` to set the theme, mouse capture, tool expansion, syntax coloring, rounded input frame, notifications, and shortcuts F2, F4, F5 and F6. Fenced code with a language tag such as Python, Rust, Shell or JavaScript gets basic syntax coloring. The footer shows the model, Git branch and activity, with context usage when the agent supplies it. Narrow panes show fewer details.
+
+Toggle background tmux notifications with `/notify`. They start disabled. While another window or pane in the same session is active, notifications show the originating window and pane number along with completion, failure or approval status. Chat text stays out of notifications.
+
 ## Drag to copy in tmux on macOS
 
 The optional [tmux helper](tmux-copy.command) keeps wheel scrolling in agy-ui and lets tmux handle left-button drags. Release the button to copy the selection to the Mac clipboard through `pbcopy`, then press **⌘V** to paste.
@@ -90,12 +115,14 @@ If you have custom drag bindings, use the preview to merge them manually. Run `.
 
 ## Permissions and data
 
-The client keeps its transcript in memory. Antigravity manages authentication, model requests, history, and logs. Permission requests open with cancellation selected. Actions already allowed by your Antigravity policy can still run automatically.
+Antigravity manages authentication, model requests, history and logs. Permission requests open with cancellation selected. Actions allowed by your existing policy can still run automatically.
 
-The client supports text conversations and basic Markdown. Tool detail previews are limited to 32,000 characters per update. Images, file attachments, and interactive forms are not yet supported.
+Preferences, directory paths, session IDs, pins and user-defined aliases are kept in `~/.config/agy-ui/config.json`, respecting `XDG_CONFIG_HOME`. Chat text and image data stay out of this file. The demo keeps preferences in memory. Copy and export still use the local clipboard and filesystem.
+
+Markdown exports contain the loaded transcript and tool details. Review them for sensitive material before sharing. Images appear as text labels. Each tool update retains up to 32,000 characters of detail. General file attachments and interactive forms are not supported yet.
 
 ## Development
 
-Run `make test` with Clippy, rustfmt, and Python 3 for the unit tests, offline ACP integration tests, and terminal rendering checks. `make preview` regenerates the light and dark previews from the executable’s ANSI output.
+Run `make test` with Clippy, rustfmt, Git and Python 3 for the unit tests, offline ACP integration tests, and terminal rendering checks. `make preview` regenerates the light and dark previews from the executable’s ANSI output.
 
 Independent project distributed under the [MIT license](LICENSE).

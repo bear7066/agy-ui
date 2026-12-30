@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 600" width="870" height="600">
+<title>agy-ui · offline demo</title>
+<rect width="870" height="600" rx="14" fill="#24273a"/>
+<g font-family="JetBrains Mono, Menlo, Consolas, monospace" font-size="16" xml:space="preserve">
+<rect x="25" y="24" width="820" height="24" fill="rgb(70,73,89)"/>
+<rect x="25" y="48" width="820" height="24" fill="rgb(70,73,89)"/>
+<text x="25" y="66" fill="rgb(239,239,239)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>
+<text x="45" y="66" fill="rgb(255,255,255)" font-weight="400" textLength="800" lengthAdjust="spacingAndGlyphs">怎麼只列出需要檢查的檔案？                                                      </text>
+<rect x="25" y="72" width="820" height="24" fill="rgb(70,73,89)"/>
+<text x="25" y="138" fill="rgb(151,163,198)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">• </text>
+<text x="45" y="138" fill="rgb(202,211,245)" font-weight="400" textLength="270" lengthAdjust="spacingAndGlyphs">先用 Git 取得未暫存的檔案。</text>
+<text x="25" y="186" fill="rgb(151,163,198)" font-weight="400" textLength="80" lengthAdjust="spacingAndGlyphs">  python</text>
+<text x="45" y="210" fill="rgb(198,160,246)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">import</text>
+<text x="105" y="210" fill="rgb(202,211,245)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs"> subprocess</text>
+<text x="45" y="258" fill="rgb(139,213,202)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">paths</text>
+<text x="95" y="258" fill="rgb(202,211,245)" font-weight="400" textLength="140" lengthAdjust="spacingAndGlyphs"> = subprocess.</text>
+<text x="235" y="258" fill="rgb(139,213,202)" font-weight="400" textLength="120" lengthAdjust="spacingAndGlyphs">check_output</text>
+<text x="355" y="258" fill="rgb(202,211,245)" font-weight="400" textLength="10" lengthAdjust="spacingAndGlyphs">(</text>
+<text x="45" y="282" fill="rgb(202,211,245)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">    [</text>
+<text x="95" y="282" fill="rgb(166,218,149)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">&quot;git&quot;</text>
+<text x="145" y="282" fill="rgb(202,211,245)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">, </text>
+<text x="165" y="282" fill="rgb(166,218,149)" font-weight="400" textLength="60" lengthAdjust="spacingAndGlyphs">&quot;diff&quot;</text>
+<text x="225" y="282" fill="rgb(202,211,245)" font-weight="400" textLength="20" lengthAdjust="spacingAndGlyphs">, </text>
+<text x="245" y="282" fill="rgb(166,218,149)" font-weight="400" textLength="130" lengthAdjust="spacingAndGlyphs">&quot;--name-only&quot;</text>
+<text x="375" y="282" fill="rgb(202,211,245)" font-weight="400" textLength="80" lengthAdjust="spacingAndGlyphs">], text=</text>
+<text x="455" y="282" fill="rgb(239,209,151)" font-weight="400" textLength="40" lengthAdjust="spacingAndGlyphs">True</text>
+<text x="45" y="306" fill="rgb(202,211,245)" font-weight="400" textLength="10" lengthAdjust="spacingAndGlyphs">)</text>
+<text x="45" y="330" fill="rgb(198,160,246)" font-weight="700" textLength="30" lengthAdjust="spacingAndGlyphs">for</text>
+<text x="75" y="330" fill="rgb(202,211,245)" font-weight="400" textLength="60" lengthAdjust="spacingAndGlyphs"> path </text>
+<text x="135" y="330" fill="rgb(198,160,246)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">in</text>
+<text x="155" y="330" fill="rgb(202,211,245)" font-weight="400" textLength="70" lengthAdjust="spacingAndGlyphs"> paths.</text>
+<text x="225" y="330" fill="rgb(139,213,202)" font-weight="400" textLength="100" lengthAdjust="spacingAndGlyphs">splitlines</text>
+<text x="325" y="330" fill="rgb(202,211,245)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs">():</text>
+<text x="85" y="354" fill="rgb(139,213,202)" font-weight="400" textLength="50" lengthAdjust="spacingAndGlyphs">print</text>
+<text x="135" y="354" fill="rgb(202,211,245)" font-weight="400" textLength="80" lengthAdjust="spacingAndGlyphs">(path)  </text>
+<text x="215" y="354" fill="rgb(151,163,198)" font-weight="400" textLength="140" lengthAdjust="spacingAndGlyphs"># 每行一個檔名</text>
+<text x="45" y="402" fill="rgb(202,211,245)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs">用 </text>
+<text x="75" y="402" fill="rgb(202,211,245)" font-weight="700" textLength="50" lengthAdjust="spacingAndGlyphs">/copy</text>
+<text x="125" y="402" fill="rgb(202,211,245)" font-weight="400" textLength="200" lengthAdjust="spacingAndGlyphs"> 複製這段程式，或按 </text>
+<text x="325" y="402" fill="rgb(202,211,245)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">F5</text>
+<text x="345" y="402" fill="rgb(202,211,245)" font-weight="400" textLength="150" lengthAdjust="spacingAndGlyphs"> 查看範例差異。</text>
+<rect x="25" y="480" width="820" height="24" fill="rgb(61,64,81)"/>
+<path d="M 30 504 Q 30 492 40 492 H 830 Q 840 492 840 504" fill="none" stroke="rgb(239,239,239)" stroke-width="1.5"/>
+<rect x="25" y="504" width="820" height="24" fill="rgb(61,64,81)"/>
+<path d="M 30 504 v 24" stroke="rgb(239,239,239)" stroke-width="1.5"/>
+<text x="35" y="522" fill="rgb(247,182,91)" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">› </text>
+<text x="55" y="522" fill="rgb(239,239,239)" font-weight="400" textLength="120" lengthAdjust="spacingAndGlyphs">試著輸入訊息</text>
+<path d="M 840 504 v 24" stroke="rgb(239,239,239)" stroke-width="1.5"/>
+<rect x="25" y="528" width="820" height="24" fill="rgb(61,64,81)"/>
+<path d="M 30 528 Q 30 540 40 540 H 830 Q 840 540 840 528" fill="none" stroke="rgb(239,239,239)" stroke-width="1.5"/>
+<text x="25" y="570" fill="rgb(239,209,151)" font-weight="700" textLength="90" lengthAdjust="spacingAndGlyphs">預覽  ·  </text>
+<text x="115" y="570" fill="rgb(145,185,255)" font-weight="700" textLength="110" lengthAdjust="spacingAndGlyphs">Gemini Neon</text>
+<text x="225" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="255" y="570" fill="rgb(198,160,246)" font-weight="700" textLength="40" lengthAdjust="spacingAndGlyphs">High</text>
+<text x="295" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="325" y="570" fill="rgb(139,213,202)" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">⎇ main</text>
+<text x="385" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="415" y="570" fill="rgb(181,191,222)" font-weight="700" textLength="110" lengthAdjust="spacingAndGlyphs">Context 32%</text>
+<text x="525" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="555" y="570" fill="rgb(139,213,202)" font-weight="700" textLength="70" lengthAdjust="spacingAndGlyphs">Default</text>
+<text x="625" y="570" fill="rgb(151,163,198)" font-weight="400" textLength="30" lengthAdjust="spacingAndGlyphs"> · </text>
+<text x="655" y="570" fill="rgb(181,191,222)" font-weight="400" textLength="110" lengthAdjust="spacingAndGlyphs">~/work/demo</text>
+<text x="785" y="570" fill="rgb(166,218,149)" font-weight="400" textLength="60" lengthAdjust="spacingAndGlyphs">● 就緒</text>
+</g></svg>
