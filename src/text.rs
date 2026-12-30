@@ -17,6 +17,7 @@ pub enum Tone {
     White,
     Chevron,
     Gold,
+    Match,
 }
 use Tone::*;
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -50,7 +51,7 @@ impl Theme {
                 return;
             }
             let code = match t {
-                Text | Muted | Dim => Some(39),
+                Text | Muted | Dim | Match => Some(39),
                 Accent => Some(34),
                 Teal => Some(36),
                 Ok => Some(32),
@@ -68,7 +69,7 @@ impl Theme {
             }
         }
         let (a, b) = match t {
-            Text => (0x233431, 0xcad3f5),
+            Match | Text => (0x233431, 0xcad3f5),
             Muted => (0x415653, 0xb5bfde),
             Dim => (0x576b65, 0x97a3c6),
             Accent => (0x1c538e, 0x91b9ff),
@@ -210,9 +211,46 @@ impl Line {
             self.append(l)
         }
     }
-    #[cfg(test)]
     pub fn plain(&self) -> String {
         self.spans.iter().map(|s| s.text.as_str()).collect()
+    }
+    pub fn mark(&mut self, query: &str) {
+        if query.is_empty() {
+            return;
+        }
+        let plain = self.plain().to_ascii_lowercase();
+        let q = query.to_ascii_lowercase();
+        let mut matches = plain
+            .match_indices(&q)
+            .map(|(i, _)| i..i + q.len())
+            .peekable();
+        if matches.peek().is_none() {
+            return;
+        }
+        let mut marked = Self::filled(self.fill);
+        let mut pos = 0;
+        for span in &self.spans {
+            let end = pos + span.text.len();
+            let mut i = pos;
+            while i < end {
+                while matches.peek().is_some_and(|m| m.end <= i) {
+                    matches.next();
+                }
+                let (to, hit) = match matches.peek() {
+                    Some(m) if m.start <= i => (end.min(m.end), true),
+                    Some(m) => (end.min(m.start), false),
+                    None => (end, false),
+                };
+                marked.put(
+                    if hit { Match } else { span.tone },
+                    hit || span.bold,
+                    &span.text[i - pos..to - pos],
+                );
+                i = to;
+            }
+            pos = end;
+        }
+        *self = marked;
     }
     pub fn ansi(&self, theme: Theme, cols: usize) -> String {
         let mut s = String::from("\x1b[0m");
@@ -233,11 +271,22 @@ impl Line {
             };
             let short = clip(&txt, left);
             s.push_str("\x1b[22m");
-            theme.foreground(&mut s, span.tone, self.fill);
+            let tone = if span.tone == Match && self.fill == Fill::Question {
+                White
+            } else {
+                span.tone
+            };
+            theme.foreground(&mut s, tone, self.fill);
             if span.bold {
                 s.push_str("\x1b[1m")
             }
+            if span.tone == Match {
+                s.push_str("\x1b[7m");
+            }
             s.push_str(&short);
+            if span.tone == Match {
+                s.push_str("\x1b[27m");
+            }
             left = left.saturating_sub(short.width());
             if short.len() != txt.len() {
                 break;
@@ -341,14 +390,22 @@ fn inline(s: &str, base: Tone, bold: bool) -> Line {
     }
     row
 }
-pub fn markdown(text: &str, cols: usize, bullet: bool) -> Vec<Line> {
+pub fn markdown(text: &str, cols: usize, bullet: bool, highlight: bool) -> Vec<Line> {
     let mut result = vec![];
     let mut fence = false;
+    let mut language = String::new();
     let mut first = bullet;
     for raw in safe(text).split('\n') {
         let s = raw.trim_start();
         if s.starts_with("```") || s.starts_with("~~~") {
             fence = !fence;
+            if fence {
+                language = s[3..]
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+            }
             if fence && !s[3..].trim().is_empty() {
                 result.push(Line::one(Dim, &format!("  {}", s[3..].trim())));
             }
@@ -360,7 +417,9 @@ pub fn markdown(text: &str, cols: usize, bullet: bool) -> Vec<Line> {
             }
             continue;
         }
-        let mut row = if fence {
+        let mut row = if fence && highlight && !language.is_empty() {
+            crate::syntax::highlight(&language, raw)
+        } else if fence {
             let t = match raw.chars().next() {
                 Some('+') => Ok,
                 Some('-') => Red,

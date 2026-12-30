@@ -9,6 +9,7 @@ test: build
 	cargo clippy --locked --all-targets -- -D warnings
 	cargo test --locked
 	python3 -B tests/terminal.py ./agy-ui
+	python3 -B tests/workspace.py
 	python3 -B tests/screen.py
 	python3 -B tests/tmux_copy.py
 

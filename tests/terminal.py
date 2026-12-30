@@ -2,6 +2,8 @@
 """Offline end-to-end test. One executable plays the role of both PTY driver and fake agent."""
 
 import json
+import base64
+import tempfile
 import os
 import pty
 import select
@@ -13,6 +15,9 @@ import time
 import signal
 import fcntl
 from pathlib import Path
+
+
+PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
 
 def server():
@@ -53,6 +58,7 @@ def server():
                 protocolVersion=1,
                 agentCapabilities={
                     "loadSession": True,
+                    "promptCapabilities": {"image": True},
                     "sessionCapabilities": {"close": {}, "list": {}},
                 },
             )
@@ -63,7 +69,24 @@ def server():
             assert session == p["sessionId"]
             value = p["prompt"][0]["text"]
             pending = n
-            if value == "permission":
+            if value == "test-image":
+                assert p["prompt"] == [
+                    dict(type="text", text=value),
+                    dict(type="image", mimeType="image/png", data=PNG),
+                ]
+                update(
+                    "agent_message_chunk", content=dict(type="text", text="image-ok")
+                )
+                done(stopReason="end_turn")
+            elif value in ("first-turn", "queued-turn"):
+                if value == "first-turn":
+                    time.sleep(0.35)
+                update(
+                    "agent_message_chunk",
+                    content=dict(type="text", text=value + "-done"),
+                )
+                done(stopReason="end_turn")
+            elif value == "permission":
                 emit(
                     id="perm",
                     method="session/request_permission",
@@ -187,6 +210,16 @@ def test(args=(), replay=None):
         send("\x1b[B\r")
         expect("設定已更新")
         expect("Beta")
+        send("first-turn\rqueued-turn\r")
+        expect("排隊")
+        expect("first-turn-done")
+        expect("queued-turn-done")
+        img = Path(os.environ["XDG_CONFIG_HOME"]) / "test photo.png"
+        img.write_bytes(base64.b64decode(PNG))
+        send(f"/image {img}\r")
+        expect("已附加圖片")
+        send("test-image\r")
+        expect("image-ok")
         send("permission\r")
         expect("Check repository")
         expect("git status")
@@ -198,6 +231,14 @@ def test(args=(), replay=None):
         expect("已停止回覆")
         send("\x12")
         expect("Load previous")
+        send("prev")
+        expect("prev▏")
+        send("\x10")
+        expect("★ Load previous")
+        send("\x05")
+        expect("重新命名對話")
+        send("本機名稱\r")
+        expect("★ 本機名稱")
         send("\r")
         expect("歷史問題")
         expect("歷史答覆")
@@ -230,5 +271,16 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["acp"]:
         server()
     else:
-        test()
-        test_conversation()
+        with tempfile.TemporaryDirectory() as temp:
+            os.environ["XDG_CONFIG_HOME"] = temp
+            test()
+            prefs = json.loads((Path(temp) / "agy-ui/config.json").read_text())
+            state = prefs["projects"][str(Path.cwd().resolve())]
+            assert state["last"] == "old" and state["sessions"]["old"] == {
+                "name": "本機名稱",
+                "star": True,
+            }
+            assert "first-turn" not in str(prefs) and PNG not in str(prefs)
+            test(["--last"], "old")
+            print("PASS image, queue, search, pin, rename, private preferences, --last")
+            test_conversation()

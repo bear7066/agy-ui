@@ -75,6 +75,10 @@ impl App {
                 self.ask_exit = false;
                 return;
             }
+            Event::Paste(s) => {
+                self.menu_paste(&s);
+                return;
+            }
             Event::Mouse(m) => {
                 match m.kind {
                     MouseEventKind::ScrollUp => self.scroll_by(true, 3),
@@ -92,6 +96,13 @@ impl App {
         } else {
             '\0'
         };
+        let edit_width = cols
+            .saturating_sub(if self.prefs.enabled("frame", false) {
+                5
+            } else {
+                3
+            })
+            .max(2);
         let page = self.view_h.saturating_sub(2).max(3);
         if key.code == Key::PageUp || key.code == Key::PageDown {
             self.scroll_by(
@@ -101,6 +112,9 @@ impl App {
             return;
         }
         if self.menu.is_some() {
+            if self.menu_key(key) {
+                return;
+            }
             if matches!(key.code, Key::Esc) || (ctrl && matches!(ch, 'c' | 'd')) {
                 self.escape_menu();
                 return;
@@ -133,7 +147,8 @@ impl App {
         if ctrl && ch == 'c' {
             if self.busy.is_some() {
                 self.cancel()
-            } else if !self.editor.value.is_empty() {
+            } else if !self.editor.value.is_empty() || !self.images.is_empty() {
+                self.images.clear();
                 self.editor.replace(String::new());
                 self.tip = "草稿已清除".into()
             } else if self.ask_exit {
@@ -147,7 +162,11 @@ impl App {
         if ctrl && ch == 'd' {
             if self.busy.is_some() {
                 self.cancel()
-            } else if self.editor.value.is_empty() || self.ask_exit {
+            } else if (self.editor.value.is_empty()
+                && self.images.is_empty()
+                && self.queue_len() == 0)
+                || self.ask_exit
+            {
                 self.exit = true
             } else {
                 self.ask_exit = true;
@@ -169,7 +188,15 @@ impl App {
                 'u' => self.editor.before(),
                 'k' => self.editor.after(),
                 'w' => self.editor.del_word(),
-                'g' => self.scroll = None,
+                'g' => {
+                    self.library.clear_search();
+                    self.scroll = None;
+                }
+                'y' => self.copy_latest(),
+                'v' => self.attach(None),
+                'x' => {
+                    self.local("/detach");
+                }
                 'h' => self.editor.back(),
                 'l' => {
                     self.local("/retry");
@@ -183,7 +210,7 @@ impl App {
                 't' => {
                     self.local("/tools");
                 }
-                'p' => self.editor.vertical(true, cols.saturating_sub(3).max(2)),
+                'p' => self.editor.vertical(true, edit_width),
                 'b' => self.editor.left(),
                 'f' => self.editor.right(),
                 _ => {}
@@ -191,6 +218,7 @@ impl App {
             return;
         }
         match key.code {
+            Key::Esc if !self.library.highlight.is_empty() => self.library.clear_search(),
             Key::Esc if self.busy.is_some() => self.cancel(),
             Key::Esc => self.scroll = None,
             Key::Enter if alt => self.editor.insert("\n"),
@@ -202,9 +230,7 @@ impl App {
             Key::Home => self.editor.home(),
             Key::End => self.editor.end(),
             Key::Up | Key::Down if alt => self.scroll_by(key.code == Key::Up, 3),
-            Key::Up | Key::Down => self
-                .editor
-                .vertical(key.code == Key::Up, cols.saturating_sub(3).max(2)),
+            Key::Up | Key::Down => self.editor.vertical(key.code == Key::Up, edit_width),
             Key::Tab => {
                 if self.editor.value.is_empty() {
                     self.editor.insert("/");
@@ -213,6 +239,11 @@ impl App {
                 } else if self.command_menu().is_none() {
                     self.tip = "找不到符合的指令".into()
                 }
+            }
+            Key::F(3) => self.next_hit(alt),
+            Key::F(n @ (2 | 4 | 5 | 6)) => {
+                let cmd = self.key_binding(n).to_owned();
+                self.local(&cmd);
             }
             Key::F(1) => {
                 self.local("/help");

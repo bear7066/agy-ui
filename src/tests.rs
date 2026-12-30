@@ -175,7 +175,7 @@ fn top_anchor_and_history() {
 }
 #[test]
 fn ansi_safe_and_inline_numeric() {
-    let rows = text::markdown("**結果** `api/v2` \x1b]52;c;test\u{7}", 80, true);
+    let rows = text::markdown("**結果** `api/v2` \x1b]52;c;test\u{7}", 80, true, true);
     assert!(rows[0].spans.iter().any(|v| v.text == "2" && v.bold));
     assert!(!rows[0].plain().contains('\x1b'));
     for theme in [Theme::Auto, Theme::Day, Theme::Night] {
@@ -285,5 +285,192 @@ fn retry_failed_initial_load_keeps_requested_conversation() {
         assert_eq!(msg["params"]["sessionId"], "old");
         a.receive(json!({"id":msg["id"],"error":{"code":-1,"message":"temporary"}}));
         a.local("/retry");
+    }
+}
+
+fn send(a: &mut App, text: &str) {
+    a.editor.replace(text.to_owned());
+    a.submit();
+}
+
+#[test]
+fn messages_run_in_order_and_cancel_pauses_followups() {
+    let mut a = client();
+    send(&mut a, "第一則");
+    send(&mut a, "第二則");
+    send(&mut a, "第三則");
+    assert_eq!(a.queue_len(), 2);
+    assert_eq!(a.outbox.len(), 1);
+    let first = a.outbox.pop().unwrap();
+    a.receive(json!({"id":first["id"],"result":{"stopReason":"end_turn"}}));
+    let next = a.outbox.pop().unwrap();
+    assert_eq!(next["params"]["prompt"][0]["text"], "第二則");
+    a.cancel();
+    assert_eq!(a.outbox.pop().unwrap()["method"], "session/cancel");
+    a.receive(json!({"id":next["id"],"result":{"stopReason":"cancelled"}}));
+    assert!(a.paused && a.outbox.is_empty());
+    a.local("/new");
+    assert!(a.outbox.is_empty() && a.tip.contains("/queue"));
+    a.local("/queue");
+    press(&mut a, Key::Down);
+    press(&mut a, Key::Enter);
+    let third = a.outbox.pop().unwrap();
+    assert_eq!(third["params"]["prompt"][0]["text"], "第三則");
+    assert!(!a.paused);
+    send(&mut a, "第四則");
+    a.receive(json!({"id":third["id"],"error":{"message":"temporary"}}));
+    assert!(a.paused && a.outbox.is_empty());
+    a.perform(Action::Dequeue(0));
+    assert!(!a.paused && a.queue_len() == 0);
+}
+#[test]
+fn disconnect_never_sends_queued_message_to_another_session() {
+    let mut a = client();
+    send(&mut a, "a");
+    send(&mut a, "b");
+    a.failed("offline".into());
+    assert!(a.paused);
+    a.connected = true;
+    a.sid = Some("different".into());
+    a.perform(Action::Continue);
+    assert!(a.outbox.is_empty() && a.queue_len() == 1);
+}
+#[test]
+fn image_support_and_limits_are_enforced_before_send() {
+    let mut a = client();
+    assert!(desktop::Image::new("bad".into(), b"plain text".to_vec()).is_err());
+    let img =
+        desktop::Image::new("photo.png".into(), b"\x89PNG\r\n\x1a\nfixture".to_vec()).unwrap();
+    a.images.push(img);
+    send(&mut a, "保留草稿");
+    assert!(a.outbox.is_empty() && a.images.len() == 1);
+    assert_eq!(a.editor.value, "保留草稿");
+    a.local("/detach");
+    assert!(a.images.is_empty());
+    assert!(desktop::Image::new("over".into(), vec![0; 8 * 1024 * 1024 + 1]).is_err());
+}
+
+#[test]
+fn search_scrolls_marks_and_expands_matching_tools() {
+    let mut a = fake();
+    for i in 0..60 {
+        a.push(Kind::User, format!("其他問題 {i}"));
+    }
+    a.local("/find VIEW.rs");
+    let screen = view::make(&mut a, 80, 18);
+    assert!(a.scroll.is_some());
+    assert!(screen
+        .rows
+        .iter()
+        .any(|r| r.ansi(Theme::Auto, 80).contains("\x1b[7mview.rs")));
+    assert!(!a.details);
+    a.local("/find +24");
+    let screen = view::make(&mut a, 80, 18);
+    assert!(screen.rows.iter().any(|r| r.plain().contains("+24")));
+    a.local("/find");
+    type_text(&mut a, "問題");
+    assert_eq!(a.menu.as_ref().unwrap().options.len(), 60);
+    press(&mut a, Key::Enter);
+    press(&mut a, Key::F(3));
+    let screen = view::make(&mut a, 80, 18);
+    assert!(screen.rows.iter().any(|r| r.plain().contains("問題 0")));
+    let mut l = text::Line::one(Tone::Text, "這裡有中");
+    l.strong(Tone::Violet, "文與中英");
+    l.mark("中文");
+    assert_eq!(l.plain(), "這裡有中文與中英");
+    assert!(l.ansi(Theme::Night, 80).contains("\x1b[7m中文"));
+}
+
+#[test]
+fn copy_preserves_markdown_code_indent_and_tool_outputs() {
+    let mut a = fake();
+    a.items.clear();
+    a.push(Kind::Agent, "前半部");
+    a.push(Kind::Tool, "list");
+    a.items.last_mut().unwrap().detail = "line 1\nline 2".into();
+    a.push(Kind::Agent, "後半部\n~~~python\n  print(42)\n~~~");
+    a.local("/copy");
+    let rows = &a.menu.as_ref().unwrap().options;
+    assert!(matches!(&rows[0].action,Action::Copy(s) if s.starts_with("前半部\n\n後半部")));
+    assert!(matches!(&rows[1].action,Action::Copy(s) if s=="  print(42)\n"));
+    assert!(matches!(&rows[2].action,Action::Copy(s) if s=="line 1\nline 2"));
+}
+
+#[test]
+fn code_colors_do_not_change_source_and_diffs_use_distinct_colors() {
+    for (lang, source) in [
+        ("rust", "let 標題 = \"測試\"; //中文"),
+        ("python", "  def run(n=42):  # 試試"),
+        ("sh", "echo \"$HOME\" # demo"),
+        ("js", "const ok = true;"),
+        ("json", r#"{"中文": 123}"#),
+    ] {
+        let line = syntax::highlight(lang, source);
+        assert_eq!(line.plain(), source);
+        assert!(line.spans.len() > 1);
+    }
+    assert_eq!(syntax::diff("+new").spans[0].tone, Tone::Ok);
+    assert_eq!(syntax::diff("-old").spans[0].tone, Tone::Red);
+}
+#[test]
+fn persistent_settings_merge_and_exports_do_not_overwrite() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let root = std::env::temp_dir().join(format!(
+        "agy-ui-unit-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&root).unwrap();
+    let path = root.join("config.json");
+    let mut a = fake();
+    a.cwd = root.clone();
+    a.prefs = prefs::Prefs::load(path.clone()).unwrap();
+    let mut b = prefs::Prefs::load(path.clone()).unwrap();
+    a.local("/tools");
+    a.perform(Action::Bind(4, "/diff".into()));
+    b.set(&["mouse"], json!(false)).unwrap();
+    let c = prefs::Prefs::load(path.clone()).unwrap();
+    assert!(c.enabled("tools", false) && !c.enabled("mouse", true));
+    assert_eq!(c.data["keys"]["F4"], "/diff");
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    a.local("/export 記錄.md");
+    let exported = root.join("記錄.md");
+    let data = fs::read_to_string(&exported).unwrap();
+    assert!(data.contains("git diff --stat") && data.contains("## 提問"));
+    a.push(Kind::User, "不要覆蓋");
+    a.local("/export 記錄.md");
+    assert_eq!(fs::read_to_string(&exported).unwrap(), data);
+    assert_eq!(
+        fs::metadata(exported).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    fs::write(&path, b"bad json").unwrap();
+    assert!(b.set(&["mouse"], json!(true)).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "bad json");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn new_panels_fit_small_windows_and_keep_editor_visible() {
+    let mut a = fake();
+    a.perform(Action::Frame);
+    for (w, h) in [(20, 8), (24, 10), (96, 28)] {
+        for cmd in ["/diff", "/find", "/settings", "/resume", "/copy", "/help"] {
+            a.local(cmd);
+            let screen = view::make(&mut a, w, h);
+            assert_eq!(screen.rows.len(), h);
+            a.menu = None;
+        }
+        a.editor.replace("中文🌙還有比較長的一段文字做測試".into());
+        let screen = view::make(&mut a, w, h);
+        assert!(screen.rows[h - 2].plain().starts_with('╰'));
+        let (x, y) = screen.cursor.unwrap();
+        assert!(x < w && y < h);
     }
 }

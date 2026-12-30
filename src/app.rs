@@ -1,14 +1,21 @@
+mod library;
+mod tools;
+mod turns;
 use crate::{
     acp,
+    desktop::{self, Image},
     editor::Editor,
+    prefs::Prefs,
     text::{safe, Line},
 };
+use library::Library;
 use serde_json::{json, Value as V};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
     time::{Duration, Instant},
 };
+use turns::Turn;
 
 pub fn strv(v: &V, k: &str) -> String {
     v[k].as_str().unwrap_or("").into()
@@ -57,6 +64,14 @@ pub enum Action {
     More(String),
     Decide(Option<String>),
     Help,
+    Jump(usize),
+    Copy(String),
+    Dequeue(usize),
+    Continue,
+    Highlight,
+    Frame,
+    Shortcut(u8),
+    Bind(u8, String),
 }
 pub struct OptionRow {
     pub title: String,
@@ -72,7 +87,19 @@ impl OptionRow {
         }
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Panel {
+    #[default]
+    Plain,
+    Sessions,
+    Rename,
+    Find,
+    Diff(bool),
+    Queue,
+}
 pub struct Menu {
+    pub panel: Panel,
+    pub diff_rows: Option<(usize, Vec<Line>)>,
     pub title: String,
     pub info: String,
     pub options: Vec<OptionRow>,
@@ -83,6 +110,8 @@ pub struct Menu {
 impl Menu {
     pub fn new(s: &str, options: Vec<OptionRow>) -> Self {
         Self {
+            panel: Panel::Plain,
+            diff_rows: None,
             title: s.into(),
             info: String::new(),
             options,
@@ -112,8 +141,15 @@ pub struct App {
     pub view_h: usize,
     pub doc_h: usize,
     pub details: bool,
+    pub prefs: Prefs,
+    pub library: Library,
+    pub branch: String,
+    pub images: Vec<Image>,
+    queue: VecDeque<Turn>,
+    pub paused: bool,
+    diff_job: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     pub menu: Option<Menu>,
-    // Inline suggestions keep the editor active, unlike a modal picker.
+    // Inline suggestions leave the editor active.
     pub command_index: Option<usize>,
     pub permissions: VecDeque<V>,
     commands: Vec<(String, String)>,
@@ -153,9 +189,19 @@ pub const LOCAL: &[(&str, &str)] = &[
     ("/theme", "使用終端機色盤、日間或夜間"),
     ("/mouse", "切換滑鼠捲動與文字選取"),
     ("/retry", "重新連線"),
+    ("/find", "搜尋目前對話 · F2"),
+    ("/copy", "複製回覆、程式碼或工具輸出"),
+    ("/diff", "預覽 Git 變更 · Tab 切換暫存區"),
+    ("/queue", "查看、移除或繼續排隊訊息"),
+    ("/paste", "從剪貼簿貼上圖片 · Ctrl V"),
+    ("/image", "附加圖片 · /image 路徑"),
+    ("/detach", "移除最後一張圖片 · Ctrl X"),
+    ("/export", "匯出 Markdown · 可指定檔名"),
+    ("/settings", "偏好設定與快捷鍵"),
+    ("/notify", "切換 tmux 背景通知"),
     ("/quit", "結束 agy-ui"),
 ];
-const HELP:&str="Enter    送出訊息\nCtrl J   換行，或用 Alt Enter\n↑ ↓      移動一行或叫回草稿\nCtrl A / E    行首、行尾\nCtrl U / K    刪到行首、行尾\nCtrl W   刪除前一個字詞\n/        顯示指令，繼續輸入可篩選\n↑ ↓      選擇指令，Tab 補全，Enter 確定\nCtrl L   重新連線，保留草稿\nCtrl N   開啟新對話\nCtrl R   開啟舊對話\nCtrl T   切換工具細節\nPgUp / PgDn   捲動紀錄\nCtrl G   回到最新訊息\nEsc      關閉選單或停止回覆\nCtrl C   取消或清空草稿\nCtrl D   結束";
+const HELP:&str="Enter    送出訊息\nCtrl J   換行，或用 Alt Enter\n↑ ↓      移動一行或叫回草稿\nCtrl A / E    行首、行尾\nCtrl U / K    刪到行首、行尾\nCtrl W   刪除前一個字詞\n/        顯示指令，繼續輸入可篩選\n↑ ↓      選擇指令，Tab 補全，Enter 確定\nF2       搜尋對話 · F3 下一則 · Ctrl G 回到底部\nCtrl Y   複製最新回覆 · /copy 選擇內容\nCtrl V   貼上圖片 · Ctrl X 移除圖片\n/queue   管理排隊訊息 · /diff 查看變更\n/export  匯出 Markdown · /settings 偏好\nCtrl L   重新連線，保留草稿\nCtrl N   開啟新對話\nCtrl R   開啟舊對話\nCtrl T   切換工具細節\nPgUp / PgDn   捲動紀錄\nCtrl G   回到最新訊息\nEsc      關閉選單或停止回覆\nCtrl C   取消或清空草稿\nCtrl D   結束";
 impl App {
     pub fn new(cwd: PathBuf, demo: bool, theme: String, initial: Option<String>) -> Self {
         let mut a = Self {
@@ -169,6 +215,13 @@ impl App {
             view_h: 20,
             doc_h: 0,
             details: false,
+            prefs: Prefs::default(),
+            library: Library::default(),
+            branch: String::new(),
+            images: vec![],
+            queue: VecDeque::new(),
+            paused: false,
+            diff_job: None,
             menu: None,
             command_index: None,
             permissions: VecDeque::new(),
@@ -202,6 +255,24 @@ impl App {
             a.demo_data()
         }
         a
+    }
+    pub fn snapshot_scene(&mut self, scene: &str) {
+        if !self.demo {
+            return;
+        }
+        match scene {
+            "sessions" => {
+                self.prefs.data["projects"][self.cwd.to_str().unwrap_or("")]["sessions"]
+                    ["preview"]["star"] = json!(true);
+                self.demo_sessions();
+            }
+            "code" => {
+                self.open(Some("demo-tools".into()));
+                self.prefs.data["frame"] = json!(true);
+            }
+            "diff" => self.diff_menu(false),
+            _ => {}
+        }
     }
     pub fn push(&mut self, k: Kind, text: impl Into<String>) {
         self.items.push(Entry::new(k, text))
@@ -237,6 +308,7 @@ impl App {
         }
     }
     pub fn failed(&mut self, why: String) {
+        self.pause_queue();
         self.disconnect = true;
         self.connected = false;
         self.waiting = None;
@@ -252,6 +324,12 @@ impl App {
         self.push(Kind::Error, why)
     }
     fn open(&mut self, id: Option<String>) {
+        if (!self.queue.is_empty() && self.queue.front().map(|q| &q.sid) != id.as_ref())
+            || (!self.images.is_empty() && self.sid.is_some() && id != self.sid)
+        {
+            self.tip = "切換前請先處理 /queue 或用 /detach 移除附件".into();
+            return;
+        }
         if !self.connected {
             self.tip = "尚未連線，請用 /retry".into();
             return;
@@ -265,7 +343,17 @@ impl App {
         }
         if self.demo {
             self.items.clear();
+            self.library.clear_search();
             self.scroll = None;
+            self.sid = id.or_else(|| Some("fresh".to_string()));
+            match self.sid.as_deref() {
+                Some("preview") => self.demo_data(),
+                Some("demo-tools") => {
+                    self.push(Kind::User, "怎麼只列出需要檢查的檔案？");
+                    self.push(Kind::Agent,"先用 Git 取得未暫存的檔案。\n\n~~~python\nimport subprocess\n\npaths = subprocess.check_output(\n    [\"git\", \"diff\", \"--name-only\"], text=True\n)\nfor path in paths.splitlines():\n    print(path)  # 每行一個檔名\n~~~\n\n用 **/copy** 複製這段程式，或按 **F5** 查看範例差異。");
+                }
+                _ => {}
+            }
             return;
         }
         let method = if id.is_some() {
@@ -290,12 +378,15 @@ impl App {
     }
     fn sessions(&mut self, cursor: Option<String>) {
         if self.demo {
-            self.tip = "預覽模式不會讀取你的對話".into();
+            self.demo_sessions();
             return;
         }
         if !self.connected || self.waiting.is_some() || self.busy.is_some() {
             self.tip = "請等連線或回覆完成".into();
             return;
+        }
+        if cursor.is_none() {
+            self.library.reset_list();
         }
         let mut p = json!({"cwd":self.cwd});
         if let Some(c) = cursor {
@@ -356,6 +447,10 @@ impl App {
                 self.failed(why);
                 return;
             }
+            if matches!(req, Request::Prompt) {
+                self.pause_queue();
+                self.notice("回覆失敗");
+            }
             let cancelled = self.cancelling;
             self.finish();
             if !cancelled {
@@ -387,6 +482,7 @@ impl App {
                 }
             }
             Request::Open(id) => {
+                let resuming = id.is_some();
                 let Some(sid) = r["sessionId"]
                     .as_str()
                     .map(str::to_string)
@@ -402,6 +498,7 @@ impl App {
                     }
                 }
                 self.items.clear();
+                self.library.clear_search();
                 self.initial = None;
                 self.commands.clear();
                 self.scroll = None;
@@ -415,37 +512,14 @@ impl App {
                     }
                 }
                 self.set_conf(r);
-                self.finish()
+                self.finish();
+                if resuming {
+                    self.remember_session();
+                }
             }
             Request::List => {
                 self.finish();
-                let mut rows = vec![];
-                for entry in array(r, "sessions") {
-                    let Some(id) = entry["sessionId"].as_str() else {
-                        continue;
-                    };
-                    let title = entry["title"]
-                        .as_str()
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or(id);
-                    rows.push(OptionRow::new(
-                        words(title),
-                        strv(entry, "updatedAt")
-                            .chars()
-                            .take(10)
-                            .collect::<String>(),
-                        Action::Load(id.into()),
-                    ))
-                }
-                if let Some(c) = r["nextCursor"].as_str().filter(|s| !s.is_empty()) {
-                    rows.push(OptionRow::new("下一頁", "", Action::More(c.into())))
-                }
-                rows.push(OptionRow::new(
-                    "開始新對話",
-                    "",
-                    Action::Local("/new".into()),
-                ));
-                self.menu = Some(Menu::new("目前目錄的對話", rows))
+                self.session_page(r)
             }
             Request::Prompt => {
                 let stop = strv(r, "stopReason");
@@ -454,7 +528,9 @@ impl App {
                 } else if !matches!(stop.as_str(), "" | "end_turn") {
                     self.tip = format!("回覆結束 · {stop}")
                 }
-                self.finish()
+                let success = !self.cancelling && stop == "end_turn";
+                self.finish();
+                self.end_turn(success);
             }
             Request::Config => {
                 self.set_conf(r);
@@ -707,13 +783,15 @@ impl App {
                 .push_str(&serde_json::to_string_pretty(raw).unwrap_or_default())
         }
         menu.permission = true;
+        self.notice("需要確認");
         self.menu = Some(menu)
     }
     fn decide(&mut self, value: Option<&str>) {
         if let Some(m) = self.permissions.pop_front() {
             if self.demo {
                 self.push(Kind::Note, "預覽完成，沒有執行任何命令。");
-                self.finish()
+                self.finish();
+                self.end_turn(true)
             } else {
                 self.outbox.push(acp::permission(&m["id"], value))
             }
@@ -734,6 +812,7 @@ impl App {
         }
     }
     pub fn cancel(&mut self) {
+        self.pause_queue();
         self.cancel_permissions();
         if self.demo {
             self.demo_step = 0;
@@ -771,10 +850,19 @@ impl App {
             Action::More(c) => self.sessions(Some(c)),
             Action::Decide(opt) => self.decide(opt.as_deref()),
             Action::Help => {}
+            Action::Jump(idx) => self.jump(idx),
+            Action::Copy(s) => self.copy_text(&s),
+            Action::Dequeue(i) => self.remove_queued(i),
+            Action::Continue => self.continue_queue(),
+            Action::Highlight => self.toggle_highlight(),
+            Action::Frame => self.toggle_frame(),
+            Action::Shortcut(n) => self.choose_shortcut(n),
+            Action::Bind(n, action) => self.bind_key(n, action),
             Action::Config(id, v) => {
                 if id == "appearance" {
                     self.theme = v;
                     self.tip = "配色已切換".into();
+                    self.save(&["theme"], json!(self.theme));
                     return;
                 }
                 if self.demo {
@@ -842,10 +930,20 @@ impl App {
         Some(menu)
     }
     pub fn local(&mut self, s: &str) -> bool {
+        if self.extra_command(s) {
+            return true;
+        }
         match s {
-            "/quit" | "/exit" => self.exit = true,
+            "/quit" | "/exit" => {
+                if self.queue.is_empty() && self.images.is_empty() {
+                    self.exit = true
+                } else {
+                    self.tip = "尚有排隊訊息或附件，請先處理，或按兩次 Ctrl D 離開".into();
+                }
+            }
             "/tools" => {
                 self.details = !self.details;
+                self.save(&["tools"], json!(self.details));
                 self.tip = if self.details {
                     "已展開工具結果"
                 } else {
@@ -855,6 +953,7 @@ impl App {
             }
             "/mouse" => {
                 self.mouse = !self.mouse;
+                self.save(&["mouse"], json!(self.mouse));
                 self.tip = if self.mouse {
                     "滑鼠捲動已開啟"
                 } else {
@@ -921,51 +1020,8 @@ impl App {
         }
         true
     }
-    pub fn submit(&mut self) {
-        let text = self.editor.value.trim().to_string();
-        if text.is_empty() {
-            return;
-        }
-        if text == "/" {
-            self.command_index = Some(0);
-            return;
-        }
-        if text.starts_with('/') && self.local(&text) {
-            self.editor.replace(String::new());
-            return;
-        }
-        if self.waiting.is_some() || self.busy.is_some() {
-            self.tip = "草稿已保留，等回覆完成後再送出".into();
-            return;
-        }
-        if !self.connected {
-            self.tip = "已離線，草稿已保留。按 Ctrl L 重新連線。".into();
-            return;
-        }
-        let Some(sid) = self.sid.clone() else {
-            self.tip = "尚未連線，草稿已保留。用 Ctrl R 選擇對話或按 Ctrl N 新增。".into();
-            return;
-        };
-        let msg = self.editor.submit();
-        self.scroll = None;
-        self.tip.clear();
-        self.busy = Some(Instant::now());
-        self.state = "回覆中".into();
-        self.push(Kind::User, msg.clone());
-        if self.demo {
-            if msg == "/permission" {
-                self.permissions.push_back(json!({"id":100,"params":{"toolCall":{"title":"預覽權限請求","rawInput":{"command":"git status --short"}},"options":[{"optionId":"once","kind":"allow_once","name":"只限這次"}]}}));
-                self.show_permission()
-            } else {
-                self.demo_step = 1;
-                self.demo_clock = Instant::now()
-            }
-        } else {
-            self.call(Request::Prompt, "session/prompt", acp::prompt(&sid, &msg))
-        }
-    }
-
     pub fn tick(&mut self) -> bool {
+        let changed = self.poll_diff();
         if self.demo_step > 0 && self.demo_clock.elapsed() > Duration::from_millis(100) {
             self.demo_clock = Instant::now();
             let chunks = [
@@ -979,7 +1035,8 @@ impl App {
             self.demo_step += 1;
             if self.demo_step > chunks.len() {
                 self.demo_step = 0;
-                self.finish()
+                self.finish();
+                self.end_turn(true)
             }
             return true;
         }
@@ -990,11 +1047,13 @@ impl App {
             self.failed("等待 agy 逾時，可用 /retry 重新連線。".into());
             return true;
         }
-        false
+        changed
     }
     fn demo_data(&mut self) {
         self.connected = true;
         self.sid = Some("preview".into());
+        self.branch = "main".into();
+        self.usage = Some((3200, 10000));
         self.finish();
         self.conf = vec![
             json!({"id":"model","currentValue":"gemini","options":[{"value":"gemini","name":"Gemini Neon"}]}),

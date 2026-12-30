@@ -21,8 +21,15 @@ pub fn session(cwd: &Path, id: Option<&str>) -> V {
     }
     v
 }
-pub fn prompt(id: &str, text: &str) -> V {
-    json!({"sessionId":id,"prompt":[{"type":"text","text":text}]})
+pub fn prompt(id: &str, text: &str, images: &[crate::desktop::Image]) -> V {
+    let mut blocks = vec![];
+    if !text.is_empty() {
+        blocks.push(json!({"type":"text","text":text}));
+    }
+    for img in images {
+        blocks.push(json!({"type":"image","mimeType":img.mime,"data":img.encoded()}));
+    }
+    json!({"sessionId":id,"prompt":blocks})
 }
 pub fn permission(id: &V, option: Option<&str>) -> V {
     let answer = match option {
